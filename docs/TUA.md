@@ -8,6 +8,8 @@
 
 **Design system:** marinho `#022259`, assinatura `#478603`, ação branca sobre `#387000`, fundo `#f5f7fa`, tinta `#102443`, foco `#245cbe`; Helvetica/sistema. Fila: status rotulado, data-alvo ordenável e cartões-filtro. Conferência: documento/evidência em colunas que empilham no móvel; diálogo com restauração do foco. Importação: etapas, prévia por linha e contadores. Sem ativos ou fontes externas. Ainda não constitui evidência WCAG: validar combinações, teclado, zoom e reflow a 375/768/1024/1440 px no preview.
 
+**Revisão visual:** a folha pública de `https://www.tuaseguros.com.br/` confirmou os tokens do tema `#478603`, `#022259`, `#61CE70`, `#96948F` e Helvetica. São referência pública, não um manual interno aprovado. O cinza da marca não é usado como texto sobre branco; o nome é texto e não uma recriação do logotipo. A fila agora tem recorte de próximos 7 dias e ligação para Saúde das fontes na faixa DEMO. Não mudar a faixa para PILOTO enquanto Recursos não oferecer uma fonte autorizada e as permissões do piloto não forem demonstradas.
+
 ## Matriz Moltrio · somente GET, pista histórica, não verificada no workspace atual
 
 | Campo/recurso | Origem provisória e vínculo | Estado para integração |
