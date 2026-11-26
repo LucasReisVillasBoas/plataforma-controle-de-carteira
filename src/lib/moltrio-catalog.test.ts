@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { parseCatalog } from './moltrio-catalog.ts';
+import { parseCatalog, readMoltrioCatalog } from './moltrio-catalog.ts';
 
 const record = { id: 1, person_id: 2, name: 'Operadora sintética', abbr_name: 'DEMO', status: 'active' };
 test('minimiza a resposta HTTP e distingue o ID da pessoa', () => {
@@ -13,4 +13,17 @@ test('distingue vazio, bloqueio de permissão e formato inválido sem propagar p
   assert.throws(() => parseCatalog('HTTP 503\ntexto interno'), /Não foi possível/);
   assert.throws(() => parseCatalog('HTTP 200\n{"insurers":[{}]}'), /formato inesperado/);
   assert.throws(() => parseCatalog(JSON.stringify({ insurers: [record, record] })), /formato inesperado/);
+});
+
+test('adapter consulta a ponte nativa com um único GET restrito e devolve somente o cadastro mínimo', async t => {
+  const fetchMock = t.mock.method(globalThis, 'fetch', async (url: string, init: RequestInit) => {
+    assert.equal(url, '/api/g4/tool');
+    assert.deepEqual(JSON.parse(String(init.body)), {
+      name: 'mcp__moltrio-tua-seguros__api_moltrio-tua-seguros',
+      arguments: { method: 'GET', path: '/insurers', params: { active: true, name: 'Porto Saúde', area: 'benefits', limit: 1 } },
+    });
+    return Response.json({ content: `HTTP 200\n${JSON.stringify({ insurers: [{ ...record, address: 'fixture' }], meta: { ignored: true } })}` });
+  });
+  assert.deepEqual(await readMoltrioCatalog(), [record]);
+  assert.equal(fetchMock.mock.callCount(), 1);
 });
