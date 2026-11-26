@@ -12,6 +12,8 @@
 
 ## Matriz Moltrio · somente GET, pista histórica, não verificada no workspace atual
 
+**Atualização:** a fonte `moltrio-tua-seguros` foi selecionada em **Ler**. `GET /insurers` retornou HTTP 200 e um cadastro em recorte ativo de Porto Saúde. No preview, **Catálogo Moltrio → Consultar Moltrio** repete apenas esse GET pela ponte nativa. A resposta é reduzida a `id`, `person_id`, `name`, `abbr_name`, `status` em memória, sem gravar no SQLite nem misturar com a fila. Sem retentativa automática. O restante da matriz permanece histórico, sem consulta financeira nesta etapa.
+
 | Campo/recurso | Origem provisória e vínculo | Estado para integração |
 |---|---|---|
 | Operadora · `/insurers` | Catálogo auxiliar proposto, por identificador; usar `person_id` no filtro `insurer_id` de contratos, não `id`. Mínimo: identificador, nome, abreviação e status. | 200 histórico recortado. Desligado. |

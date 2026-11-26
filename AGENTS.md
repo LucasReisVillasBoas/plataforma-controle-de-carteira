@@ -1,6 +1,6 @@
 # TUA · Faturamento D‑10
 
-**Escopo:** preview DEMO no projeto autorizado; nunca carregar dados reais, habilitar API na nuvem, instalar fontes, publicar, disparar e-mails, fechar faturas ou ativar jobs neste incremento.
+**Escopo:** preview DEMO no projeto autorizado. Única exceção de leitura real: catálogo de referência em tela separada, manual e efêmera, pela fonte Moltrio em Ler. Nunca carregar dados reais de clientes/faturas na demo, habilitar API na nuvem, instalar fontes, publicar, disparar e-mails, fechar faturas ou ativar jobs neste incremento.
 
 - Operação, decisões, gates, identidade e contrato Moltrio: [docs/TUA.md](docs/TUA.md).
 - Regras e fixtures: `src/lib/faturamento.ts`. Testes: `node --test src/lib/faturamento.test.ts`. Tipos: `npx tsc -p tsconfig.app.json --noEmit`. Preview: abrir no App Builder, sem iniciar outro servidor.
