@@ -35,3 +35,22 @@ export async function readMoltrioCatalog() {
   if (typeof response !== 'string') throw new Error('O catálogo retornou um formato inesperado. Nenhum dado foi aplicado à fila.');
   return parseCatalog(response);
 }
+
+/** Checks the API index only; does not prove access to any resource. */
+export async function checkMoltrioAvailability() {
+  let response: string;
+  try {
+    response = await callSourceTool(tool, { method: 'GET', path: '/' });
+  } catch (error) {
+    if (error instanceof G4osUnavailableError) throw error;
+    throw new Error('Não foi possível verificar a conexão Moltrio. Confira Recursos no App Builder.');
+  }
+  try {
+    const match = /^HTTP\s+(\d{3})\b[^\r\n]*(?:\r?\n|$)/i.exec(response.trimStart());
+    if (match && match[1] !== '200') throw new Error();
+    const body = JSON.parse(match ? response.trimStart().slice(match[0].length) : response);
+    z.object({ links: z.object({ benefit_contracts: z.string().url() }) }).parse(body);
+  } catch {
+    throw new Error('O índice da API Moltrio não pôde ser confirmado. Nenhum dado de faturamento foi consultado.');
+  }
+}

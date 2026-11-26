@@ -29,6 +29,8 @@
 
 ## Execução inicial
 
+**Interface ativa sem demos:** `/` usa apenas consultas explícitas à fonte Moltrio e indica indisponibilidade da fila financeira. Não há fallback para SQLite, perfis fictícios, importação sintética ou erro simulado na interface ativa. `src/pages/Demo.tsx` está preservada para QA, sem rota. Nenhuma tabela foi alterada ou apagada.
+
 - `GET /` pela fonte vinculada em **Ler** respondeu HTTP 200. Foi consultado apenas o índice de rotas, sem buscar clientes ou faturas. O recorte histórico de catálogo da Porto Saúde segue sendo a única consulta de negócio comprovada neste app.
 - O template oferece um cliente de API da plataforma (`src/lib/api.ts`), mas sua existência não comprova autorização no servidor por carteira, armazenamento de documentos nem implantação privada neste projeto. Não promover a base SQLite de demonstração, não ligar nuvem/publicação por inferência e não usar a filtragem da UI como controle de acesso.
 - **Saúde das fontes → Liberação do piloto interno** mostra o bloqueio e quem precisa agir. Não há controle para liberar dados reais pela interface.

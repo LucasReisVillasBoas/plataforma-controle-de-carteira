@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { parseCatalog, readMoltrioCatalog } from './moltrio-catalog.ts';
+import { checkMoltrioAvailability, parseCatalog, readMoltrioCatalog } from './moltrio-catalog.ts';
 
 const record = { id: 1, person_id: 2, name: 'Operadora sintética', abbr_name: 'DEMO', status: 'active' };
 test('minimiza a resposta HTTP e distingue o ID da pessoa', () => {
@@ -25,5 +25,15 @@ test('adapter consulta a ponte nativa com um único GET restrito e devolve somen
     return Response.json({ content: `HTTP 200\n${JSON.stringify({ insurers: [{ ...record, address: 'fixture' }], meta: { ignored: true } })}` });
   });
   assert.deepEqual(await readMoltrioCatalog(), [record]);
+  assert.equal(fetchMock.mock.callCount(), 1);
+});
+
+test('checagem de conexão consulta apenas o índice da API, sem buscar contratos', async t => {
+  const fetchMock = t.mock.method(globalThis, 'fetch', async (url: string, init: RequestInit) => {
+    assert.equal(url, '/api/g4/tool');
+    assert.deepEqual(JSON.parse(String(init.body)).arguments, { method: 'GET', path: '/' });
+    return Response.json({ content: 'HTTP 200\n{"links":{"benefit_contracts":"https://example.invalid/benefit_contracts"}}' });
+  });
+  assert.equal(await checkMoltrioAvailability(), undefined);
   assert.equal(fetchMock.mock.callCount(), 1);
 });
