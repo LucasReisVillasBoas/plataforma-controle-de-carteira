@@ -1,8 +1,8 @@
-export const policy = { version: 1, mode: 'DEMO', locale: 'pt-BR', currency: 'BRL', timezone: 'America/Sao_Paulo', leadTime: 10, calendar: 'calendar_days_provisional', tolerance: 0, financialSources: ['manual_import'], flags: { catalog: false, financial: false, job: false, ai: false } } as const;
+import { billingTimezone, offset } from './prazos.ts';
+export { offset } from './prazos.ts';
+
+export const policy = { version: 1, mode: 'DEMO', locale: 'pt-BR', currency: 'BRL', timezone: billingTimezone, leadTime: 10, calendar: 'calendar_days_provisional', tolerance: 0, financialSources: ['manual_import'], flags: { catalog: false, financial: false, job: false, ai: false } } as const;
 export const clock = () => '2026-11-26';
-export function offset(date: string, days: number) {
-  const d = new Date(`${date}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + days); return d.toISOString().slice(0, 10);
-}
 export const target = (c: BillingCase) => offset(c.due, -policy.leadTime);
 export const dateLabel = (s: string) => s.split('-').reverse().join('/');
 export const monthLabel = (s: string) => s.split('-').reverse().join('/');

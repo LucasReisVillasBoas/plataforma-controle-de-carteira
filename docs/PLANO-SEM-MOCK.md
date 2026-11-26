@@ -26,3 +26,10 @@
 **Contingência:** desligar somente a leitura afetada, preservar dados e trilha, exibir última captura e seguir com CSV e captura manual autorizados. Não retornar ao DEMO como substituto dos dados reais. Reprocessar o caso depois da correção. O cartão de saúde deve distinguir “sem dados”, “sem permissão”, “dado desatualizado” e “formato inesperado”.
 
 **Próxima decisão:** Danielle indica o caso de referência e confirma calendário/CSV; Lucas e Fernando apresentam os controles privados e o recorte GET em Ler. Com isso, engenharias podem fechar o aceite da primeira fila real sem depender de automação financeira.
+
+## Execução inicial
+
+- `GET /` pela fonte vinculada em **Ler** respondeu HTTP 200. Foi consultado apenas o índice de rotas, sem buscar clientes ou faturas. O recorte histórico de catálogo da Porto Saúde segue sendo a única consulta de negócio comprovada neste app.
+- O template oferece um cliente de API da plataforma (`src/lib/api.ts`), mas sua existência não comprova autorização no servidor por carteira, armazenamento de documentos nem implantação privada neste projeto. Não promover a base SQLite de demonstração, não ligar nuvem/publicação por inferência e não usar a filtragem da UI como controle de acesso.
+- **Saúde das fontes → Liberação do piloto interno** mostra o bloqueio e quem precisa agir. Não há controle para liberar dados reais pela interface.
+- `src/lib/prazos.ts` prepara a referência civil de São Paulo para futuras ações autorizadas; a fila DEMO conserva o relógio fixo. O calendário corrido continua provisório até aceite de Danielle.
