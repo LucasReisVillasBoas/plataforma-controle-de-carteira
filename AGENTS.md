@@ -4,6 +4,7 @@
 
 - Operação, decisões, gates, identidade e contrato Moltrio: [docs/TUA.md](docs/TUA.md).
 - Plano de transição para dados reais, responsáveis e critérios de aceite: [docs/PLANO-SEM-MOCK.md](docs/PLANO-SEM-MOCK.md).
+- Contrato de leitura para agenda D+10 sem integração financeira: [docs/MOLTRIO-D10.md](docs/MOLTRIO-D10.md).
 - Regras e fixtures: `src/lib/faturamento.ts`. Testes: `node --test src/lib/faturamento.test.ts`. Tipos: `npx tsc -p tsconfig.app.json --noEmit`. Preview: abrir no App Builder, sem iniciar outro servidor.
 - Persistência: `src/lib/demo-store.ts` usa `src/lib/db.ts` e a migração inicial. Não editar o plugin, o diretório `data/` ou arquivos internos da plataforma.
 - Invariantes: contrato/competência/subfatura, nulo não é zero, só centavos inteiros, conferência manual com evidência, revisão invalidada por troca de anexo, bloqueio de permissão não é retentável. Não registrar dados pessoais, payload ou credenciais.
