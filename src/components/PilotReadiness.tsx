@@ -2,6 +2,7 @@ import { CheckCircle2, LockKeyhole } from 'lucide-react';
 
 const items = [
   { label: 'Catálogo de referência', status: 'Verificado', text: 'O recorte da Porto Saúde foi validado anteriormente pela conexão em Ler.' },
+  { label: 'Agenda contratual D‑10', status: 'Pendente', text: 'Danielle e TI: indicar um contrato ativo autorizado e o dia nominal exibido na tela do Moltrio. Validar a leitura de detalhe e o recorte por carteira. A agenda não depende de faturas.' },
   { label: 'Ambiente privado e isolamento por carteira', status: 'Bloqueado', text: 'Lucas, Fernando e TI: comprovar workspace, autorização no servidor e armazenamento privado; testar leitura, alteração e download com duas carteiras.' },
   { label: 'Referência de faturamento e calendário', status: 'Pendente', text: 'Danielle e TI: indicar um contrato e uma competência autorizados por canal seguro e aprovar o calendário D‑10 e a origem dos dados da carga inicial.' },
   { label: 'Primeira fila com dados reais', status: 'Bloqueado', text: 'Após comprovar os controles privados, iniciar em base separada, sem fixtures, com carga operacional autorizada. A leitura financeira depende de validação separada.' },
