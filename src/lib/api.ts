@@ -24,6 +24,7 @@ export const noAccess = (error: unknown) =>
 const NO_ACCESS = "Sem acesso";
 const NO_ACCESS_DETAIL =
   "Sua conta do G4 OS não tem acesso a este app. Peça acesso à dona do app.";
+const SIGN_IN_TITLE = "Não foi possível entrar";
 const CALLBACK = "/oauth/callback";
 const TOKEN = "g4os.token";
 const SIGN_IN = "g4os.sign-in";
@@ -190,6 +191,7 @@ export function beginG4SignIn() {
 export function clearLocalG4Session() {
   sessionStorage.removeItem(TOKEN);
   sessionStorage.removeItem(SIGN_IN);
+  finishingSignIn = undefined;
 }
 
 async function outOfApp(cloud: string, path: string) {

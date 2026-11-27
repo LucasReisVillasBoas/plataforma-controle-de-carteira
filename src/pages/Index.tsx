@@ -1,31 +1,54 @@
 import { useEffect, useState } from 'react';
-import { ArrowRight, Fingerprint, KeyRound, Layers3, LockKeyhole, LogOut, ShieldCheck } from 'lucide-react';
+import { ArrowRight, KeyRound, LockKeyhole, LogOut } from 'lucide-react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { beginG4SignIn, clearLocalG4Session, completeG4SignIn, hasLocalG4Session, isG4LoginConfigured } from '@/lib/api';
 import './access.css';
 
-const topics = [
-  { icon: Fingerprint, title: 'Identidade', description: 'Uma única entrada com sua conta do G4 OS.' },
-  { icon: Layers3, title: 'Acesso por módulo', description: 'Permissões previstas por papel e escopo.' },
-  { icon: ShieldCheck, title: 'Rastreabilidade', description: 'Mudanças de acesso com trilha de auditoria.' },
-];
-
 export default function Index() {
   const configured = isG4LoginConfigured();
+  const { pathname } = useLocation();
+  const navigate = useNavigate();
   const [session, setSession] = useState(false);
-  const [busy, setBusy] = useState(() => window.location.pathname === '/oauth/callback');
+  const [busy, setBusy] = useState(configured);
   const [error, setError] = useState('');
 
   useEffect(() => {
     let mounted = true;
-    if (!configured) { setBusy(false); return; }
+    if (!configured) {
+      if (pathname !== '/') navigate('/', { replace: true });
+      setBusy(false);
+      return;
+    }
     completeG4SignIn().then(() => {
-      if (mounted) setSession(hasLocalG4Session());
+      if (!mounted) return;
+      const signedIn = hasLocalG4Session();
+      setSession(signedIn);
+      const destination = signedIn ? '/plataforma' : '/';
+      if (pathname !== destination) navigate(destination, { replace: true });
     }).catch(() => {
-      if (mounted) setError('O login não foi concluído. Volte a entrar pelo G4 OS.');
+      if (!mounted) return;
+      clearLocalG4Session();
+      setSession(false);
+      setError('O login não foi concluído. Tente entrar novamente pelo G4 OS.');
+      if (pathname !== '/') navigate('/', { replace: true });
     }).finally(() => { if (mounted) setBusy(false); });
     return () => { mounted = false; };
-  }, [configured]);
+  }, [configured, navigate, pathname]);
+
+  useEffect(() => {
+    if (!session) return;
+    function checkSession() {
+      if (hasLocalG4Session()) return;
+      clearLocalG4Session();
+      setSession(false);
+      setError('Sua sessão expirou. Entre novamente pelo G4 OS.');
+      navigate('/', { replace: true });
+    }
+    const timer = window.setInterval(checkSession, 30_000);
+    window.addEventListener('focus', checkSession);
+    return () => { window.clearInterval(timer); window.removeEventListener('focus', checkSession); };
+  }, [navigate, session]);
 
   async function signIn() {
     if (!configured || busy) return;
@@ -35,26 +58,38 @@ export default function Index() {
     catch { setError('Não foi possível iniciar o login no G4 OS. Tente novamente.'); setBusy(false); }
   }
 
+  if (configured && pathname === '/plataforma' && session) return <div className="tua-platform">
+    <aside className="tua-platform-sidebar" aria-label="Plataforma Tua">
+      <div className="access-brand">Tua Seguros</div>
+      <Button className="tua-platform-exit" variant="ghost" onClick={() => {
+        clearLocalG4Session();
+        setSession(false);
+        setError('');
+        navigate('/', { replace: true });
+      }}><LogOut size={17} aria-hidden="true"/> Sair da plataforma</Button>
+    </aside>
+    <main className="tua-platform-main" aria-label="Área principal"/>
+  </div>;
+
   return <div className="access-root">
-    <section className="access-brand-panel" aria-label="TUA Acessos">
-      <header className="access-brand"><span className="access-mark" aria-hidden="true">T</span><span>TUA <b>Acessos</b></span></header>
+    <section className="access-brand-panel" aria-label="Tua Seguros">
+      <header className="access-brand">Tua Seguros</header>
       <svg className="access-graphic" viewBox="0 0 640 540" aria-hidden="true" fill="none">
         <defs><linearGradient id="access-lines" x1="60" y1="20" x2="620" y2="510" gradientUnits="userSpaceOnUse"><stop stopColor="#61ce70" stopOpacity=".75"/><stop offset="1" stopColor="#61ce70" stopOpacity=".08"/></linearGradient></defs>
         {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map(i => <rect key={i} x={137 + i * 13} y={46 + i * 13} width={365 - i * 26} height={365 - i * 26} rx="32" transform="rotate(32 319.5 228.5)" stroke="url(#access-lines)"/>)}
         <circle cx="481" cy="327" r="5" fill="#93e3a0"/><circle cx="233" cy="82" r="4" fill="#93e3a0"/>
       </svg>
-      <div className="access-intro"><span className="access-overline"><i/> CENTRAL DE PERMISSÕES</span><p className="access-display">Controle de acesso.<br/><em>Com clareza.</em></p><p>Um ponto de entrada para os ambientes internos da Tua Seguros.</p></div>
-      <ul className="access-topics">{topics.map(({ icon: Icon, title, description }) => <li key={title}><Icon size={18} aria-hidden="true"/><div><strong>{title}</strong><small>{description}</small></div></li>)}</ul>
+      <div className="access-intro my-auto"><p className="access-display">Plataforma<br/><em>Tua</em></p></div>
     </section>
     <main className="access-main">
       <div className="access-topline"><LockKeyhole size={14} aria-hidden="true"/> ÁREA INTERNA</div>
       <div className="access-content">
         <div className="access-login-icon"><KeyRound size={24} aria-hidden="true"/></div>
-        <h1>{session ? 'Acesso em validação' : 'Entre no TUA Acessos'}</h1>
-        <p>{session ? 'A sessão local do G4 OS não libera permissões de administração. O acesso a usuários e módulos ainda não foi habilitado.' : 'Use sua conta do G4 OS para acessar a central de permissões da Tua.'}</p>
+        <h1>Entre na Plataforma Tua</h1>
+        <p>Use sua conta do G4 OS para continuar.</p>
         {error && <p className="access-feedback access-error" role="alert">{error}</p>}
-        {session ? <Button variant="outline" onClick={() => { clearLocalG4Session(); setSession(false); setError(''); }}><LogOut size={16} aria-hidden="true"/> Sair deste app</Button> : <Button className="access-enter" disabled={!configured || busy} onClick={() => void signIn()}>{busy ? 'Aguarde…' : 'Entrar com G4 OS'}<ArrowRight size={17} aria-hidden="true"/></Button>}
-        {!configured && <div className="access-feedback"><LockKeyhole size={16} aria-hidden="true"/><div><strong>Login não habilitado neste ambiente</strong><p>A prévia não conecta sua conta. A equipe de TI precisa validar a autenticação e as permissões no G4 OS.</p></div></div>}
+        <Button className="access-enter" disabled={!configured || busy} onClick={() => void signIn()}>{busy ? 'Aguarde…' : 'Entrar com G4 OS'}<ArrowRight size={17} aria-hidden="true"/></Button>
+        {!configured && <div className="access-feedback"><LockKeyhole size={16} aria-hidden="true"/><div><strong>Login indisponível nesta prévia</strong><p>A autenticação precisa estar habilitada no G4 OS.</p></div></div>}
       </div>
       <footer className="access-footer"><span>Tua Seguros</span><span>Identidade gerenciada pelo G4 OS</span></footer>
     </main>

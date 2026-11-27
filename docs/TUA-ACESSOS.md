@@ -9,7 +9,7 @@
 
 ## G1 — interface de entrada
 
-Login em `/`; callback do G4 OS em `/oauth/callback`; nenhuma rota de faturamento ou administração publicada. A prévia sem configuração mostra o bloqueio. Quando o fluxo nativo estiver configurado, a ação inicia OAuth e o retorno nunca concede acesso com base apenas no token local. A saída nesta etapa limpa a sessão **do app**, não encerra a sessão global do provedor.
+Login da Plataforma Tua em `/`; callback do G4 OS em `/oauth/callback`; entrada em `/plataforma` após OAuth, com barra lateral e área principal vazia. A prévia sem configuração mostra o bloqueio. O shell não carrega dados nem concede papel ou permissão com base no token local. Não há rota de faturamento ou administração. A saída limpa a sessão **do app**, não encerra a sessão global do provedor.
 
 Design: referência pública Tua Seguros; referências de organização visual [Carbon Data table](https://carbondesignsystem.com/components/data-table/usage/) e [Stripe Roles](https://docs.stripe.com/get-started/account/teams/roles) para diretório e papéis futuros. Marinho `#022259`, destaque claro, ação `#386d12`, superfícies neutras. Segoe UI/system-ui enquanto ativos Manrope/Inter não forem aprovados. Validar teclado, reflow, contraste e zoom no Preview; não considerar layout ou WCAG aceitos sem inspeção.
 
