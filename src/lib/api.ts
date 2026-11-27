@@ -24,7 +24,6 @@ export const noAccess = (error: unknown) =>
 const NO_ACCESS = "Sem acesso";
 const NO_ACCESS_DETAIL =
   "Sua conta do G4 OS não tem acesso a este app. Peça acesso à dona do app.";
-const SIGN_IN_TITLE = "Não foi possível entrar";
 const CALLBACK = "/oauth/callback";
 const TOKEN = "g4os.token";
 const SIGN_IN = "g4os.sign-in";
@@ -36,7 +35,6 @@ type SignIn = {
   state: string;
   client_id: string;
   issuer: string;
-  return_to: string;
 };
 
 const page = () => document.documentElement.style;
@@ -84,7 +82,7 @@ async function finishSignIn() {
   const params = new URLSearchParams(location.search);
   const started = stored<SignIn>(SIGN_IN);
   sessionStorage.removeItem(SIGN_IN);
-  history.replaceState(null, "", started?.return_to ?? "/");
+  history.replaceState(null, "", "/");
   const code = params.get("code");
   if (!started || !code || params.get("state") !== started.state)
     throw new ApiError(SIGN_IN_FAILED, 401, "sign_in_failed");
@@ -113,22 +111,14 @@ async function finishSignIn() {
   );
 }
 
-let finishingSignIn =
-  publishedApiBase() && location.pathname === CALLBACK
-    ? finishSignIn()
-    : undefined;
-if (finishingSignIn) {
-  page().visibility = "hidden";
-  finishingSignIn.then(
-    () => {
-      page().visibility = "";
-    },
-    (error: Error) => showScreen(SIGN_IN_TITLE, error.message),
-  );
+let finishingSignIn: Promise<void> | undefined;
+
+export function completeG4SignIn() {
+  if (!finishingSignIn && location.pathname === CALLBACK) finishingSignIn = finishSignIn();
+  return finishingSignIn ?? Promise.resolve();
 }
 
 async function signIn(cloud: string): Promise<never> {
-  page().visibility = "hidden";
   const response = await fetch(`${cloud}/oauth-client`, {
     signal: AbortSignal.timeout(10_000),
   }).catch(() => null);
@@ -156,7 +146,6 @@ async function signIn(cloud: string): Promise<never> {
       state,
       client_id: client.client_id,
       issuer,
-      return_to: location.pathname + location.search + location.hash,
     } satisfies SignIn),
   );
   location.assign(
@@ -191,9 +180,17 @@ async function bearer(cloud: string) {
   return validToken() ?? goSignIn(cloud);
 }
 
-const cloudAtLoad = publishedApiBase();
-if (cloudAtLoad && !finishingSignIn && !validToken())
-  goSignIn(cloudAtLoad).catch(() => undefined);
+export const isG4LoginConfigured = () => Boolean(publishedApiBase());
+export const hasLocalG4Session = () => Boolean(validToken());
+export function beginG4SignIn() {
+  const cloud = publishedApiBase();
+  if (!cloud) return Promise.reject(new ApiError('O login do G4 OS não foi habilitado neste ambiente.', 503));
+  return signIn(cloud);
+}
+export function clearLocalG4Session() {
+  sessionStorage.removeItem(TOKEN);
+  sessionStorage.removeItem(SIGN_IN);
+}
 
 async function outOfApp(cloud: string, path: string) {
   const [table, ...rest] = path.split("?")[0].slice(1).split("/");
