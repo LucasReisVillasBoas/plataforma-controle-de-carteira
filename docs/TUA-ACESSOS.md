@@ -9,7 +9,11 @@
 
 ## G1 — interface de entrada
 
-Login da Plataforma Tua em `/`; callback do G4 OS em `/oauth/callback`; entrada em `/plataforma` após OAuth, com barra lateral e área principal vazia. A prévia sem configuração mostra o bloqueio. O shell não carrega dados nem concede papel ou permissão com base no token local. Não há rota de faturamento ou administração. A saída limpa a sessão **do app**, não encerra a sessão global do provedor.
+Login da Plataforma Tua em `/`; callback do G4 OS em `/oauth/callback`; entrada em `/plataforma` após OAuth e autorização da API do app, com barra lateral e área principal vazia. Não há rota de faturamento ou administração. A saída limpa a sessão **do app**, não encerra a sessão global do provedor.
+
+### Liberação para uma única conta
+
+Contrato proposto, ainda não provisionado: a API nativa privada deve expor `platform_entry`, com o registro `id=1` e `purpose=platform_entry`. A regra nativa de leitura deve permitir unicamente a identidade estável e verificada da conta titular aprovada, neste workspace; nenhuma conta comum deve poder escrever no recurso ou receber acesso por compartilhamento amplo. Se a plataforma não oferecer essa proteção, não provisione o registro. O app não compara e-mail no navegador e falha fechado quando a configuração ou o registro protegido estiver ausente. Antes de liberar, testar a conta aprovada, uma segunda conta válida que deve receber negação pela API, e acesso direto a `/plataforma` sem sessão. O cadastro do titular e a publicação não foram executados.
 
 Design: referência pública Tua Seguros; referências de organização visual [Carbon Data table](https://carbondesignsystem.com/components/data-table/usage/) e [Stripe Roles](https://docs.stripe.com/get-started/account/teams/roles) para diretório e papéis futuros. Marinho `#022259`, destaque claro, ação `#386d12`, superfícies neutras. Segoe UI/system-ui enquanto ativos Manrope/Inter não forem aprovados. Validar teclado, reflow, contraste e zoom no Preview; não considerar layout ou WCAG aceitos sem inspeção.
 

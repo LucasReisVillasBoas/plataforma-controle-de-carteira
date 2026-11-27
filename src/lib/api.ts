@@ -182,7 +182,24 @@ async function bearer(cloud: string) {
 }
 
 export const isG4LoginConfigured = () => Boolean(publishedApiBase());
-export const hasLocalG4Session = () => Boolean(validToken());
+export async function checkG4PlatformAccess(signal?: AbortSignal): Promise<'signed_out' | 'denied' | 'allowed'> {
+  const cloud = publishedApiBase();
+  const token = validToken();
+  if (!cloud || !token) return 'signed_out';
+  // Provision this record only behind a native, server-enforced single-user access policy.
+  // A local OAuth token or a browser-side email comparison is not an access decision.
+  const response = await fetch(`${cloud}/v1/platform_entry/1`, {
+    headers: { authorization: `Bearer ${token}`, accept: 'application/json' },
+    cache: 'no-store',
+    signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(10_000)]) : AbortSignal.timeout(10_000),
+  });
+  if (response.status === 401) return 'signed_out';
+  if (response.status === 403) return 'denied';
+  if (!response.ok) throw new ApiError('A autorização da plataforma não pôde ser confirmada.', response.status);
+  const entry = await response.json().catch(() => null);
+  if (String(entry?.id) !== '1' || entry?.purpose !== 'platform_entry') throw new ApiError('A autorização da plataforma não pôde ser confirmada.', 503);
+  return 'allowed';
+}
 export function beginG4SignIn() {
   const cloud = publishedApiBase();
   if (!cloud) return Promise.reject(new ApiError('O login do G4 OS não foi habilitado neste ambiente.', 503));
