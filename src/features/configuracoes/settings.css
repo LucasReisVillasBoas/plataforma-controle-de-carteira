@@ -1,0 +1,49 @@
+.adm-navigation a {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  padding: .7rem .85rem;
+  min-height: 44px;
+  border-radius: .5rem;
+  color: #e3ecf7;
+  font-size: .94rem;
+  font-weight: 550;
+}
+.adm-navigation a:hover, .adm-navigation a[aria-current] { background: #193e71; color: white; }
+.adm-navigation a[aria-current] { box-shadow: inset 3px 0 #b4eaad; }
+.account-identity { display: grid; gap: .18rem; }
+.account-identity small { color: #b8cadf; font-size: .76rem; }
+.tua-platform-account { border-top: 1px solid #ffffff29; padding-top: 1rem; }
+.settings-home, .settings-access { min-width: 0; }
+.settings-home > h1 { margin-bottom: 1.8rem; }
+.settings-module {
+  display: flex; align-items: center; gap: 1rem; max-width: 45rem;
+  padding: 1.4rem; border: 1px solid #cddcd5; border-radius: .85rem; background: white;
+}
+.settings-module:hover { border-color: #81a78a; background: #fbfdfb; }
+.settings-module p { margin-top: .25rem; color: #506271; font-size: .91rem; }
+.settings-module > svg { margin-left: auto; flex-shrink: 0; color: #365a44; }
+.settings-symbol { display: grid; place-items: center; background: #eaf4e7; border-radius: .7rem; width: 44px; height: 44px; flex: none; color: #386d32; }
+.settings-connection { margin-top: 1.5rem; max-width: 45rem; color: #526373; font-size: .88rem; }
+.settings-connection > section { margin-top: .6rem; }
+.settings-crumb { display: flex; align-items: center; gap: .45rem; color: #53677c; font-size: .85rem; margin-bottom: 1rem; }
+.settings-crumb a:hover { text-decoration: underline; }
+.settings-access > h1 { margin-bottom: 1.25rem; }
+.settings-access .settings-tabs {
+  display: flex; justify-content: flex-start; gap: 1.1rem; max-width: 100%; height: auto;
+  overflow-x: auto; padding: 0 .2rem; border-bottom: 1px solid #d5dfdc; border-radius: 0; background: transparent;
+}
+.settings-tabs button[role=tab] {
+  height: 45px; flex: none; padding: .45rem .2rem; border: 0; border-bottom: 3px solid transparent;
+  border-radius: 0; background: transparent; color: #556579; box-shadow: none;
+}
+.settings-tabs button[role=tab][data-state=active] { color: #254f2a; border-bottom-color: #42783e; }
+.settings-tabs button:focus-visible { outline-offset: -3px; }
+.settings-panel[data-state=active] { margin-top: 1.65rem; min-width: 0; }
+.settings-panel > * + * { margin-top: 1.15rem; }
+@media (max-width: 640px) {
+  .settings-module { padding: 1rem; }
+  .settings-access .settings-tabs { gap: .8rem; }
+  .adm-navigation a { padding: .5rem .7rem; }
+  .tua-platform-account { padding-top: .5rem; }
+}

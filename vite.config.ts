@@ -1,11 +1,17 @@
-import { defineConfig } from "vite";
+import { defineConfig, loadEnv } from "vite";
 import dyadComponentTagger from "@dyad-sh/react-vite-component-tagger";
 import react from "@vitejs/plugin-react-swc";
 import path from "path";
 import { appDatabase } from "./db/vite-plugin";
 import { g4Sources } from "./g4/vite-plugin";
+import { isPublicSupabaseKey } from "./src/lib/supabase/public-supabase-key";
 
-export default defineConfig(() => ({
+export default defineConfig(({ mode }) => {
+  const key = loadEnv(mode, process.cwd(), 'VITE_').VITE_SUPABASE_PUBLISHABLE_KEY;
+  if (key && !isPublicSupabaseKey(key)) {
+    throw new Error('A integração Supabase aceita somente uma chave publicável.');
+  }
+  return {
   server: {
     host: "::",
     port: 8080,
@@ -68,4 +74,5 @@ export default defineConfig(() => ({
       "@": path.resolve(__dirname, "./src"),
     },
   },
-}));
+  };
+});

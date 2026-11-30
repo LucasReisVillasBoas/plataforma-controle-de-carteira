@@ -30,3 +30,8 @@ dist-ssr
 /playwright/.cache/
 .last-run.json
 .dyad/
+
+# Configuração de ambiente local
+.env
+.env.*
+!.env.example
