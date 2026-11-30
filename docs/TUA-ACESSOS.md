@@ -1,4 +1,6 @@
-# TUA Acessos · execução e aceite
+# TUA Acessos · histórico G4 OS
+
+> O login G4 OS descrito abaixo foi substituído por e-mail e senha do Supabase Auth. Para a implementação ativa, consulte `docs/SUPABASE.md`.
 
 ## G0 — situação encontrada
 
