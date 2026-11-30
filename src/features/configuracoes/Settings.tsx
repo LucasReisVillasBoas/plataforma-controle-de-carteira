@@ -1,4 +1,4 @@
-import { ArrowRight, ChevronRight, ShieldCheck } from 'lucide-react';
+import { ArrowRight, ChevronRight, ShieldCheck, Users } from 'lucide-react';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { SupabaseStatus } from '@/components/SupabaseStatus';
@@ -16,6 +16,11 @@ export function SettingsHome({ directory }: { directory?: boolean }) {
     <Link className="settings-module" to={accessUrl()} aria-label="Acessos">
       <span className="settings-symbol"><ShieldCheck aria-hidden="true"/></span>
       <div><h2>Acessos</h2><p>{directory ? 'Consulte a equipe e as permissões de acesso à plataforma.' : 'Consulte seu vínculo e suas permissões na plataforma.'}</p></div>
+      <ArrowRight size={19} aria-hidden="true"/>
+    </Link>
+    <Link className="settings-module" to="?secao=configuracoes&grupo=equipes" aria-label="Equipes e observações">
+      <span className="settings-symbol"><Users aria-hidden="true"/></span>
+      <div><h2>Equipes e observações</h2><p>Consulte as carteiras que delimitam o acesso de cada equipe.</p></div>
       <ArrowRight size={19} aria-hidden="true"/>
     </Link>
     <details className="settings-connection"><summary>Status da conexão</summary><SupabaseStatus/></details>

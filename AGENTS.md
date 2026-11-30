@@ -2,7 +2,7 @@
 
 - Entrada ativa: e-mail e senha pelo Supabase Auth. Composição em `src/App.tsx` e `src/app/`, autenticação em `src/features/auth/` e cliente público em `src/lib/supabase/`.
 - A chave do navegador é somente a publicável do projeto `ppnlkjsoxhjrhutzivng`. Configuração e limites em `docs/SUPABASE.md`.
-- Operações de dados futuras passam por Edge Functions com JWT de usuário e RLS comprovada. A carteira ainda não consulta dados reais.
+- Operações de dados futuras passam por Edge Functions com JWT de usuário e RLS comprovada. Carteiras usa a Edge Function `tua-carteiras` e o modelo em `specs/carteiras/modulo.md`. A ativação em produção exige aprovação específica.
 - `src/lib/api.ts` e `docs/TUA-ACESSOS.md` registram o fluxo G4 OS anterior; não são a entrada ativa.
 - Modelo de política: `src/lib/access-policy.ts`. Teste puro: `node --test src/lib/access-policy.test.ts`. Checagem: `pnpm exec tsc -p tsconfig.app.json --noEmit`. Validar a interface no servidor local.
 - Confirmar a identidade com `supabase.auth.getUser()`; aplicar autorização de dados no backend e RLS, não na sessão do navegador. Não tocar em `data/`, migrações aplicadas ou plugins da plataforma.

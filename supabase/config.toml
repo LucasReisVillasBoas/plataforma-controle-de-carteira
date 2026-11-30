@@ -1,3 +1,7 @@
+[functions.tua-carteiras]
+# Auth verifies the caller before forwarding their JWT to the scoped RPC.
+verify_jwt = false
+
 [functions.tua-health]
 verify_jwt = false
 

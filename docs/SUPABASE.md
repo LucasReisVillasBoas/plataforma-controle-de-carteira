@@ -2,7 +2,7 @@
 
 Esta integração está restrita ao projeto `ppnlkjsoxhjrhutzivng`. A entrada usa e-mail e senha pelo Supabase Auth, com uma chave pública da TUA no navegador. A sessão é conferida com `auth.getUser()` antes de abrir `/plataforma`. Não há cadastro público de usuários na interface.
 
-O backend usa Edge Functions. A função `tua-health` verifica a disponibilidade do Auth e a `tua-access` exige vínculo ativo para entrar. O painel usa a `tua-admin` para convites, perfis, permissões por carteira, auditoria e titularidade. As três migrações foram aplicadas e a função foi publicada na versão 1 em 30/11/2026. A seção Carteiras usa o catálogo da plataforma, com identificadores próprios. [Configuração, migrações e verificação da administração](../specs/controle-de-acesso/ativacao-admin.md)
+O backend usa Edge Functions. A função `tua-health` verifica a disponibilidade do Auth e a `tua-access` exige vínculo ativo para entrar. O painel usa a `tua-admin` para convites, perfis, permissões por carteira, auditoria e titularidade. As três migrações foram aplicadas e a função foi publicada na versão 1 em 30/11/2026. O módulo operacional de Carteiras reutiliza os escopos desse catálogo e usa a função `tua-carteiras`, publicada na versão 1 em 30/11/2026. [Fluxos, permissões e ativação de Carteiras](../specs/carteiras/modulo.md) [Configuração, migrações e verificação da administração](../specs/controle-de-acesso/ativacao-admin.md)
 
 ## Configuração
 

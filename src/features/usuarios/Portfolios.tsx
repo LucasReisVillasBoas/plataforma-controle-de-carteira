@@ -101,7 +101,7 @@ export function Portfolios({
   return (
     <>
       <header className="adm-heading">
-        <h1>Carteiras</h1>
+        <h1>Equipes e observações</h1>
         <div className="adm-toolbar">
           {canExport && (
             <button disabled={exporting} onClick={() => void saveExport()}>

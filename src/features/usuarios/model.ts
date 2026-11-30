@@ -1,4 +1,4 @@
-export type Action = 'read' | 'edit' | 'export';
+export type Action = 'read' | 'edit' | 'export' | 'distribute' | 'handoff' | 'audit_portfolio' | 'read_team';
 export type Grant = { scopeId: string; action?: Action; profileId?: string };
 export type Profile = { id: string; name: string; actions: Action[]; version: number; archived: boolean };
 export type Catalog = { profiles: Profile[]; scopes: { id: string; name: string }[]; actions: Action[] };
@@ -27,7 +27,15 @@ export type Detail = Person & {
 };
 export type Page<T> = { items: T[]; nextCursor?: string; total?: number };
 export const emptyMandate: Mandate = { members: [], emails: [], scopes: [], actions: [], auditor: false };
-export const actionNames: Record<Action, string> = { read: 'Visualizar', edit: 'Editar', export: 'Exportar' };
+export const actionNames: Record<Action, string> = {
+  read: 'Visualizar',
+  edit: 'Editar',
+  export: 'Exportar',
+  read_team: 'Consultar toda a equipe',
+  distribute: 'Distribuir contratos',
+  handoff: 'Repassar faturas',
+  audit_portfolio: 'Auditar carteiras',
+};
 export const states: Record<string, string> = {
   active: 'Ativo',
   pending: 'Pendente',

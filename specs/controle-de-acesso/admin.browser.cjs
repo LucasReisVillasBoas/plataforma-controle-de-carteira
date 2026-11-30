@@ -5,6 +5,7 @@ const assert = require('node:assert/strict');
 const {randomUUID} = require('node:crypto');
 const {readdirSync,readFileSync} = require('node:fs');
 const {resolve} = require('node:path');
+const {carteiraHandler} = require('../../supabase/functions/tua-carteiras/handler.ts');
 const {adminHandler} = require('../../supabase/functions/tua-admin/handler.ts');
 const {accessContext} = require('../../supabase/functions/tua-access/handler.ts');
 const ref = 'ppnlkjsoxhjrhutzivng';
@@ -58,7 +59,7 @@ async function run() {
             return (await tx.query("select management_role from public.tua_memberships where user_id=$1 and organization='tua' and status='active'",[person.user.id])).rows;
           }
           const name = endpoint.pathname.split('/').pop();
-          assert(['tua_admin','tua_invites','tua_invite_delivery'].includes(name));
+          assert(['tua_admin','tua_invites','tua_invite_delivery','tua_carteiras'].includes(name));
           assert.equal(service,name==='tua_invite_delivery');
           const body = JSON.parse(opts.body);
           const params = name==='tua_invite_delivery'?['p_action','p_id','p_generation','p_request_id','p_outcome']:['p_op','p_args'];
@@ -90,6 +91,7 @@ async function run() {
         let response;
         if (path.pathname.endsWith('/tua-access')) response = await accessContext(req,url,config.anonKey,upstream);
         else if (path.pathname.endsWith('/tua-admin')) response = await adminHandler(req,config,upstream);
+        else if (path.pathname.endsWith('/tua-carteiras')) response = await carteiraHandler(req,config,upstream);
         else return route.abort();
         if (path.pathname.endsWith('/tua-admin') && request.postDataJSON()?.op === 'invite.create') {
           inviteSent.resolve();
@@ -108,7 +110,8 @@ async function run() {
     await master.getByRole('tab',{name:'Perfis',selected:true}).waitFor();
     const member = await open(people[1]);
     await member.getByRole('heading',{name:'Acesso não liberado'}).waitFor();
-    await master.getByRole('link',{name:'Carteiras',exact:true}).click();
+    await master.getByRole('navigation',{name:'Seções da plataforma'}).getByRole('link',{name:'Configurações',exact:true}).click();
+    await master.getByRole('link',{name:'Equipes e observações'}).click();
     for (const [index,label] of ['Carteira A','Carteira B','Carteira C'].entries()) {
       await master.getByRole('button',{name:'Criar carteira'}).click();
       await master.getByLabel('Nome da carteira').fill(label);
@@ -116,6 +119,30 @@ async function run() {
       await master.getByText('Carteiras cadastradas ('+(index+1)+')',{exact:true}).waitFor();
     }
     await db.exec("update public.tua_portfolios set notes='conteúdo restrito de teste' where id=(select id from tua_private.scopes where name='Carteira B')");
+    const scope = (await db.query("select id from tua_private.scopes where name='Carteira A'")).rows[0].id;
+    await db.query("insert into tua_private.direct_grants select $1,$2,code from tua_private.actions", [owner,scope]);
+    await master.getByRole('link',{name:'Carteiras',exact:true}).click();
+    await master.getByRole('tab',{name:'Importação',exact:true}).click();
+    await master.getByLabel('Equipe da carteira').selectOption(scope);
+    await master.getByLabel('Arquivo de unidades').setInputFiles({
+      name:'piloto.csv',mimeType:'text/csv',
+      buffer:Buffer.from('cnpj;company;insurer;branch;number;subsidiary;ownerId;contractStatus\n00000000000001;Empresa de teste;Seguradora teste;Saúde;DEMO01;Matriz;'+owner+';active')
+    });
+    await master.getByRole('button',{name:'Conferir importação'}).click();
+    await master.getByRole('button',{name:'Confirmar importação'}).click();
+    await master.getByText('Unidades importadas.',{exact:true}).waitFor();
+    await master.getByRole('tab',{name:'Minha carteira',exact:true}).click();
+    await master.getByText('Empresa de teste',{exact:false}).first().waitFor();
+    await master.getByRole('tab',{name:'Solicitações',exact:true}).click();
+    const unitId=(await db.query("select id from tua_private.carteira_units where number='DEMO01'")).rows[0].id;
+    await master.getByLabel('Contrato ou fatura').selectOption(unitId);
+    await master.getByLabel('Motivo e destino sugerido').fill('Avaliar cobertura');
+    await master.getByRole('button',{name:'Enviar solicitação',exact:true}).click();
+    await master.getByText('Avaliar cobertura',{exact:true}).waitFor();
+    await require('../../src/features/carteiras/carteiras.browser.cjs').checkCarteirasBrowser({master,db,scope,owner});
+    await master.setViewportSize({width:375,height:800});
+    assert(await master.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
+    await master.setViewportSize({width:1280,height:800});
     const sidebar = master.getByRole('navigation',{name:'Seções da plataforma'});
     assert.deepEqual(await sidebar.getByRole('link').allTextContents(),['Carteiras','Configurações']);
     await sidebar.getByRole('link',{name:'Configurações'}).click();
@@ -168,6 +195,8 @@ async function run() {
     assert.equal(new URL(member.url()).searchParams.get('aba'),'meu-acesso');
     assert.equal(await member.getByRole('tab',{name:'Usuários',exact:true}).count(),0);
     await member.getByRole('link',{name:'Carteiras',exact:true}).click();
+    await member.getByRole('navigation',{name:'Seções da plataforma'}).getByRole('link',{name:'Configurações',exact:true}).click();
+    await member.getByRole('link',{name:'Equipes e observações'}).click();
     await member.getByRole('heading',{name:'Carteira A',exact:true}).waitFor();
     assert.equal(await member.getByRole('heading',{name:'Carteira C',exact:true}).count(),0);
     assert.equal(await member.getByRole('button',{name:'Editar observações'}).count(),0);

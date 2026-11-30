@@ -8,6 +8,7 @@ import { AccessSettings, SettingsHome } from '@/features/configuracoes/Settings'
 import { accessUrl, isAccessTab } from '@/features/configuracoes/navigation';
 import type { Catalog, Detail } from '@/features/usuarios/model';
 import { useQuery } from '@/features/usuarios/operations';
+import { Carteiras } from '@/features/carteiras/Carteiras';
 import { Portfolios } from '@/features/usuarios/Portfolios';
 import { QueryView } from '@/features/usuarios/shared';
 import '@/features/usuarios/admin.css';
@@ -19,9 +20,10 @@ export function PlatformPage({ role }: { role: EntryRole }) {
   const [params] = useSearchParams();
   const section = params.get('secao');
   const settings = section === 'configuracoes';
+  const teams = settings && params.get('grupo') === 'equipes';
   const accesses = settings && params.get('grupo') === 'acessos';
   const me = useQuery<Detail>('me');
-  const catalog = useQuery<Catalog>('catalog', {}, Boolean(me.data) && (!settings || accesses), String(me.data?.version));
+  const catalog = useQuery<Catalog>('catalog', {}, Boolean(me.data) && (teams || accesses), String(me.data?.version));
 
   if (isAccessTab(section)) {
     return <Navigate replace to={accessUrl(section, section === 'convites' && params.has('adicionar'))} />;
@@ -50,7 +52,7 @@ export function PlatformPage({ role }: { role: EntryRole }) {
       </div>
     </aside>
     <main className="tua-platform-main adm-main" aria-label="Área principal">
-      {settings && !accesses ? <SettingsHome directory={me.data?.capabilities.directory}/> :
+      {!settings ? <Carteiras/> : !accesses && !teams ? <SettingsHome directory={me.data?.capabilities.directory}/> :
         <QueryView query={me}>{person => <QueryView query={catalog}>{records => accesses
           ? <AccessSettings person={person} catalog={records} refreshMe={me.refresh} refreshCatalog={catalog.refresh} />
           : <Portfolios me={person} catalog={records} refreshCatalog={catalog.refresh}/>
