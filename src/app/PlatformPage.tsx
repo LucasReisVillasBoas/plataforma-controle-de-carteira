@@ -52,7 +52,7 @@ export function PlatformPage({ role }: { role: EntryRole }) {
       </div>
     </aside>
     <main className="tua-platform-main adm-main" aria-label="Área principal">
-      {!settings ? <Carteiras/> : !accesses && !teams ? <SettingsHome directory={me.data?.capabilities.directory}/> :
+      {!settings ? <Carteiras isMaster={(me.data?.role ?? role) === 'owner'}/> : !accesses && !teams ? <SettingsHome directory={me.data?.capabilities.directory}/> :
         <QueryView query={me}>{person => <QueryView query={catalog}>{records => accesses
           ? <AccessSettings person={person} catalog={records} refreshMe={me.refresh} refreshCatalog={catalog.refresh} />
           : <Portfolios me={person} catalog={records} refreshCatalog={catalog.refresh}/>

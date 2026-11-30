@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useOperation } from './api';
-import { can, invoiceName, localDay, personName, type PanelProps } from './model';
+import { can, invoiceName, localDay, personName, type PanelProps, type Unit } from './model';
 import { UnitPicker } from './UnitPicker';
 type Measures = {
   companies: number;
@@ -38,13 +38,16 @@ export function Distribution({
   data,
   changed,
   request,
-}: PanelProps & { request?: { id: string; unitId: string } }) {
+  unit,
+}: PanelProps & { request?: { id: string; unitId: string }; unit?: Unit }) {
   const scopes = data.scopes.filter((s) => s.actions.includes('distribute') && s.actions.includes('read'));
+  const fixedId = unit?.id ?? request?.unitId;
+  const restricted = unit ?? data.units.find((u) => u.id === request?.unitId);
   const [origin, setOrigin] = useState('');
   const [sourceOwner, setSourceOwner] = useState('');
-  const [destination, setDestination] = useState('');
+  const [destination, setDestination] = useState(restricted?.scopeId ?? '');
   const [ownerId, setOwnerId] = useState('');
-  const [unitIds, setUnits] = useState<string[]>(request ? [request.unitId] : []);
+  const [unitIds, setUnits] = useState<string[]>(fixedId ? [fixedId] : []);
   const [effectiveDate, setDate] = useState(localDay);
   const [reason, setReason] = useState('');
   const [preview, setPreview] = useState<Preview | null>(null);
@@ -56,9 +59,11 @@ export function Distribution({
       (!sourceOwner || (u.ownerId || '-') === sourceOwner),
   );
   const members = data.people.filter((p) => p.scopeId === destination);
+  const assignment = restricted?.scheduled?.filter((s) => s.effectiveDate <= effectiveDate).pop() ?? restricted;
+  const sameAssignment = (id: string) => assignment?.scopeId === destination && assignment?.ownerId === id;
   const args = { unitIds, scopeId: destination, ownerId, effectiveDate, reason: reason.trim() };
-  const valid = unitIds.length && destination && ownerId && effectiveDate && reason.trim();
-  const restricted = data.units.find((u) => u.id === request?.unitId);
+  const valid = unitIds.length && scopes.some((s) => s.id === destination) &&
+    members.some((p) => p.id === ownerId) && !sameAssignment(ownerId) && effectiveDate && reason.trim();
   return (
     <form
       className="adm-card"
@@ -71,18 +76,18 @@ export function Distribution({
             { ...args, token: preview.token, ...(request ? { caseId: request.id } : {}) },
             () => {
               setPreview(null);
-              setUnits(request ? [request.unitId] : []);
+              setUnits(fixedId ? [fixedId] : []);
               changed('Distribuição registrada para a vigência escolhida.');
             },
           );
         else void run<Preview>('distribution.preview', args, setPreview);
       }}
     >
-      <h2>Distribuir contratos</h2>
+      <h2>{unit ? 'Responsável pelo contrato' : 'Distribuir contratos'}</h2>
       <fieldset disabled={busy || Boolean(preview)} className="carteira-fields">
-        {request ? (
+        {fixedId ? (
           <p>
-            Contrato solicitado: {restricted?.company} · {restricted?.number}
+            {request ? 'Contrato solicitado' : 'Contrato'}: {restricted?.company} · {restricted?.number}
           </p>
         ) : (
           <>
@@ -156,8 +161,8 @@ export function Distribution({
             <select required value={ownerId} onChange={(e) => setOwnerId(e.target.value)}>
               <option value="">Selecione</option>
               {members.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
+                <option key={p.id} value={p.id} disabled={sameAssignment(p.id)}>
+                  {p.name}{sameAssignment(p.id) ? ' (titular na vigência)' : ''}
                 </option>
               ))}
             </select>
@@ -173,6 +178,9 @@ export function Distribution({
             />
           </label>
         </div>
+        {destination && !members.length && (
+          <p className="adm-notice">Nenhuma pessoa está habilitada a receber contratos nesta equipe.</p>
+        )}
         <label>
           Motivo
           <textarea required maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />

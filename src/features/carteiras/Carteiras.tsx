@@ -12,8 +12,9 @@ import { ImportUnits } from './ImportUnits';
 import { CarteiraRequests } from '@/features/solicitacoes-carteira/CarteiraRequests';
 import './carteiras.css';
 import { HistoryPanel } from './HistoryPanel';
+import { Governance } from './Governance';
 
-export function Carteiras() {
+export function Carteiras({ isMaster }: { isMaster: boolean }) {
   const { user } = useAuth();
   const userId = user?.id || '';
   const [params, setParams] = useSearchParams();
@@ -46,7 +47,7 @@ export function Carteiras() {
     );
   const any = (cap: string) => data.scopes.some((s) => s.actions.includes(cap));
   const tabs = [
-    ['contratos', 'Minha carteira'],
+    ['contratos', isMaster ? 'Carteiras da equipe' : 'Minha carteira'],
     ['fila', 'Fila de faturamento'],
     ['solicitacoes', 'Solicitações'],
     ...(data.scopes.some(s=>s.actions.includes('read') && s.actions.includes('distribute'))
@@ -56,6 +57,7 @@ export function Carteiras() {
         ]
       : []),
     ...(any('audit_portfolio') || data.history.length ? [['historico', 'Histórico']] : []),
+    ...(isMaster ? [['governanca', 'Governança']] : []),
   ];
   const active = tabs.find(([id]) => id === params.get('visao'))?.[0] || 'contratos';
   const props = {
@@ -98,7 +100,9 @@ export function Carteiras() {
       </dl>
       {!data.scopes.length && !data.invoices.length && (
         <p className="adm-notice">
-          Sua conta ainda não tem acesso operacional a uma carteira. Consulte a pessoa responsável pelos acessos.
+          {isMaster
+            ? 'Nenhuma equipe de Carteiras disponível para gestão. Consulte as equipes e o módulo em Configurações.'
+            : 'Sua conta ainda não tem acesso operacional a uma carteira. Consulte a pessoa responsável pelos acessos.'}
         </p>
       )}
       <Tabs
@@ -122,7 +126,7 @@ export function Carteiras() {
           <TabsContent key={id} value={id} className="settings-panel">
             {id === active &&
               (id === 'contratos' ? (
-                <Units {...props} />
+                <Units {...props} isMaster={isMaster} />
               ) : id === 'fila' ? (
                 <Invoices {...props} />
               ) : id === 'solicitacoes' ? (
@@ -131,6 +135,8 @@ export function Carteiras() {
                 <Distribution {...props} />
               ) : id === 'importacao' ? (
                 <ImportUnits {...props} />
+              ) : id === 'governanca' ? (
+                <Governance {...props} />
               ) : (
                 <HistoryPanel {...props} />
               ))}

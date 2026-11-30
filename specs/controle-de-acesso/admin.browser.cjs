@@ -131,7 +131,7 @@ async function run() {
     await master.getByRole('button',{name:'Conferir importação'}).click();
     await master.getByRole('button',{name:'Confirmar importação'}).click();
     await master.getByText('Unidades importadas.',{exact:true}).waitFor();
-    await master.getByRole('tab',{name:'Minha carteira',exact:true}).click();
+    await master.getByRole('tab',{name:'Carteiras da equipe',exact:true}).click();
     await master.getByText('Empresa de teste',{exact:false}).first().waitFor();
     await master.getByRole('tab',{name:'Solicitações',exact:true}).click();
     const unitId=(await db.query("select id from tua_private.carteira_units where number='DEMO01'")).rows[0].id;
@@ -195,6 +195,8 @@ async function run() {
     assert.equal(new URL(member.url()).searchParams.get('aba'),'meu-acesso');
     assert.equal(await member.getByRole('tab',{name:'Usuários',exact:true}).count(),0);
     await member.getByRole('link',{name:'Carteiras',exact:true}).click();
+    await member.getByRole('tab',{name:'Minha carteira',exact:true}).waitFor();
+    assert.equal(await member.getByRole('tab',{name:'Governança',exact:true}).count(),0);
     await member.getByRole('navigation',{name:'Seções da plataforma'}).getByRole('link',{name:'Configurações',exact:true}).click();
     await member.getByRole('link',{name:'Equipes e observações'}).click();
     await member.getByRole('heading',{name:'Carteira A',exact:true}).waitFor();

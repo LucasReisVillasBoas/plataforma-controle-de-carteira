@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { Distribution } from './Distribution';
 import { exportUnits } from './csv';
 import { useOperation } from './api';
 import { UnitUpdate } from './UnitUpdate';
@@ -13,10 +15,19 @@ import {
   type Unit,
   type PanelProps,
 } from './model';
-export function Units({ data, userId, changed }: PanelProps) {
+export function Units({ data, userId, changed, isMaster }: PanelProps & { isMaster: boolean }) {
+  const [editingOwner, setEditingOwner] = useState<string | null>(null);
+  const [params, setParams] = useSearchParams();
   const [search, setSearch] = useState('');
-  const [scope, setScope] = useState('');
-  const [owner, setOwner] = useState('');
+  const scope = params.get('equipe') || '';
+  const owner = params.get('responsavel') || '';
+  function changeFilter(key: 'equipe' | 'responsavel', value: string) {
+    const next = new URLSearchParams(params);
+    if (value) next.set(key, value);
+    else next.delete(key);
+    if (key === 'equipe') next.delete('responsavel');
+    setParams(next, { replace: true });
+  }
   const [insurer, setInsurer] = useState('');
   const [branch, setBranch] = useState('');
   const [contractStatus, setContractStatus] = useState('');
@@ -25,7 +36,7 @@ export function Units({ data, userId, changed }: PanelProps) {
     (u) =>
       matches(u, search) &&
       (!scope || u.scopeId === scope) &&
-      (!owner || u.ownerId === owner) &&
+      (!owner || (owner === 'pendente' ? !u.ownerId || u.needsOwner : u.ownerId === owner)) &&
       (!insurer || u.insurer === insurer) &&
       (!contractStatus || (u.contractStatus || 'unconfirmed') === contractStatus) &&
       (!branch || u.branch === branch) &&
@@ -39,6 +50,12 @@ export function Units({ data, userId, changed }: PanelProps) {
               : u.lives == null)),
   );
   const op = useOperation();
+  const owners = new Set(data.units.filter((u) => !scope || u.scopeId === scope).map((u) => u.ownerId));
+  for (const person of data.people) {
+    if (!scope || person.scopeId === scope) owners.add(person.id);
+  }
+  owners.delete(null);
+  owners.delete(userId);
   function download() {
     const selected = new Set(filtered.map((u) => u.id));
     void op.run<Unit[]>('export', {}, (units) => {
@@ -80,7 +97,7 @@ export function Units({ data, userId, changed }: PanelProps) {
         </label>
         <label>
           Equipe
-          <select value={scope} onChange={(e) => setScope(e.target.value)}>
+          <select value={scope} onChange={(e) => changeFilter('equipe', e.target.value)}>
             <option value="">Todas</option>
             {data.scopes.map((s) => (
               <option key={s.id} value={s.id}>
@@ -91,10 +108,11 @@ export function Units({ data, userId, changed }: PanelProps) {
         </label>
         <label>
           Responsável
-          <select value={owner} onChange={(e) => setOwner(e.target.value)}>
+          <select value={owner} onChange={(e) => changeFilter('responsavel', e.target.value)}>
             <option value="">Todas</option>
             <option value={userId}>Minha carteira</option>
-            {[...new Set(data.units.map((u) => u.ownerId).filter((id) => id && id !== userId))].map((id) => (
+            <option value="pendente">Precisa de responsável</option>
+            {[...owners].map((id) => (
               <option key={id} value={id}>
                 {data.units.find((u) => u.ownerId === id)?.ownerName || personName(data, id)}
               </option>
@@ -153,6 +171,7 @@ export function Units({ data, userId, changed }: PanelProps) {
                 {u.insurer} · {u.branch} · Contrato {u.number}
                 {u.subsidiary ? ' · Filial ' + u.subsidiary : ''}
               </small>
+              <small>{u.ownerName || personName(data, u.ownerId)}</small>
             </summary>
             <div className="carteira-detail">
               <dl className="carteira-facts">
@@ -170,11 +189,28 @@ export function Units({ data, userId, changed }: PanelProps) {
                   </div>
                 ))}
               </dl>
-              {can(data, u.scopeId, 'read') && can(data, u.scopeId, 'distribute') && (
-                <UnitUpdate key={u.version} unit={u} changed={changed} />
-              )}
               {u.needsOwner && (
-                <p className="adm-notice">Distribuição pendente. Selecione uma responsável ativa.</p>
+                <p className="adm-notice">Este contrato precisa de uma responsável habilitada.</p>
+              )}
+              {can(data, u.scopeId, 'read') && can(data, u.scopeId, 'distribute') && (
+                <>
+                  <div className="adm-toolbar">
+                    <button type="button" aria-expanded={editingOwner === u.id}
+                      onClick={() => setEditingOwner(editingOwner === u.id ? null : u.id)}>
+                      {editingOwner === u.id ? 'Fechar seleção' : u.ownerId ? 'Alterar responsável' : 'Definir responsável'}
+                    </button>
+                    {isMaster && !data.people.some((p) => p.scopeId === u.scopeId) && (
+                      <Link to="?secao=carteiras&visao=governanca">Habilitar responsáveis</Link>
+                    )}
+                  </div>
+                  {editingOwner === u.id && (
+                    <Distribution data={data} userId={userId} unit={u} changed={(notice) => {
+                      setEditingOwner(null);
+                      changed(notice);
+                    }} />
+                  )}
+                  <UnitUpdate key={u.version} unit={u} changed={changed} />
+                </>
               )}
               {Boolean(u.scheduled?.length) && (
                 <>
@@ -205,7 +241,9 @@ export function Units({ data, userId, changed }: PanelProps) {
             </div>
           </details>
         ))}
-        {!filtered.length && <p className="adm-empty">Nenhuma unidade para os filtros selecionados.</p>}
+        {!filtered.length && (data.units.length || !isMaster
+          ? <p className="adm-empty">Nenhuma unidade para os filtros selecionados.</p>
+          : <p className="adm-empty">Ainda não há contratos visíveis. Você já pode <Link to="?secao=carteiras&visao=governanca">preparar a equipe responsável</Link>.</p>)}
       </div>
       {filtered.length > 30 && (
         <div className="adm-toolbar">
