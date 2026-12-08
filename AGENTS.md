@@ -1,12 +1,7 @@
-# TUA Plataforma
+# Central de Faturamento da Tua Seguros
 
-- Entrada ativa: e-mail e senha pelo Supabase Auth. Composição em `src/App.tsx` e `src/app/`, autenticação em `src/features/auth/` e cliente público em `src/lib/supabase/`.
-- A chave do navegador é somente a publicável do projeto `ppnlkjsoxhjrhutzivng`. Configuração e limites em `docs/SUPABASE.md`.
-- Operações de dados futuras passam por Edge Functions com JWT de usuário e RLS comprovada. Carteiras usa a Edge Function `tua-carteiras` e o modelo em `specs/carteiras/modulo.md`. A ativação em produção exige aprovação específica.
-- `src/lib/api.ts` e `docs/TUA-ACESSOS.md` registram o fluxo G4 OS anterior; não são a entrada ativa.
-- Modelo de política: `src/lib/access-policy.ts`. Teste puro: `node --test src/lib/access-policy.test.ts`. Checagem: `pnpm exec tsc -p tsconfig.app.json --noEmit`. Validar a interface no servidor local.
-- Confirmar a identidade com `supabase.auth.getUser()`; aplicar autorização de dados no backend e RLS, não na sessão do navegador. Não tocar em `data/`, migrações aplicadas ou plugins da plataforma.
-- Não criar contas, conceder acessos, alterar banco ou publicar sem instrução específica. O catálogo Moltrio e a Agenda D‑10 não estão nas rotas ativas.
+- A aplicação principal é a Central em `execucao/prototipo-faturamento/`. A partir da raiz, use `npm start` e `npm test`. Consulte `README.md` para o ambiente de execução.
+- Preserve as migrações aplicadas e os plugins de plataforma. Operações com dados reais, concessão de acessos e publicação exigem autorização específica. Os perfis React e Supabase do kit são referências para tarefas que precisem deles.
 
 ## Contrato de trabalho do AI Project Kit
 Leia o brief do projeto e somente a skill necessária e os arquivos citados no pacote atual. Para começar sem brief, use project-kickoff. Para escolher uma skill, consulte o nome e a descrição do catálogo local em .agents/skills/.
