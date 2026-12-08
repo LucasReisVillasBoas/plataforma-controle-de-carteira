@@ -1,1 +1,1 @@
-module.exports = require('../cloud/central.cjs').createHandler();
+module.exports = require('../cloud/vercel-proxy.cjs').createProxy();

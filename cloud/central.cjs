@@ -1,6 +1,7 @@
 'use strict';
 const {createHash,timingSafeEqual,randomBytes,randomUUID}=require('node:crypto');
 const {store}=require('./store.cjs');
+const {sessionId}=require('./request.cjs');
 const {moltrio}=require('./moltrio.cjs');
 const {buildQueue}=require('../execucao/prototipo-faturamento/carteira.cjs');
 const {demoRows,allowedDocs,sample,compare}=require('../execucao/prototipo-faturamento/demonstracao.cjs');
@@ -84,17 +85,20 @@ function createHandler({env=process.env,openStore=store,openMoltrio=moltrio}={})
       if(!['GET','POST'].includes(method))throw failure(405,'Método indisponível.');
       if(method==='POST'&&req.headers.origin!=='https://'+req.headers.host)throw failure(403,'Origem inválida.');
       if(route==='login'&&method==='POST'){
-        if(!/^\d{6}$/.test(env.TUA_ACCESS_CODE||''))throw failure(503,'Configure o código de acesso da Central no servidor.');
         const db=openStore(env);
-        const ip=String(req.headers['x-vercel-forwarded-for']||req.socket?.remoteAddress||'unknown').split(',')[0].trim();
-        if(!await db.rpc('login_slot',{bucket:digest(ip)}))throw failure(429,'Aguarde um minuto e tente novamente.');
-        if(!same((await body(req)).code,env.TUA_ACCESS_CODE))throw failure(401,'Código incorreto.');
+        // A Edge Function pode receber chamadas diretas. Limite as tentativas sem confiar em um IP enviado pelo cliente.
+        if(!await db.rpc('login_slot',{bucket:'central-edge'}))throw failure(429,'Aguarde um minuto e tente novamente.');
+        const {code}=await body(req);
+        if(typeof code!=='string'||!/^\d{6}$/.test(code))throw failure(401,'Código incorreto.');
+        const accepted=await db.rpc('validar_codigo',{candidato:code});
+        if(accepted===null)throw failure(503,'O código da Central aguarda configuração no Supabase.');
+        if(accepted!==true)throw failure(401,'Código incorreto.');
         const sid=randomBytes(32).toString('hex');
         await db.set('session:'+digest(sid),true,new Date(Date.now()+sessionAge*1000).toISOString());
         res.setHeader('Set-Cookie',cookie(sid));
         return json(res,200,{ok:true});
       }
-      const sid=(req.headers.cookie||'').match(/(?:^|; )pr03=([a-f0-9]{64})(?:;|$)/)?.[1];
+      const sid=sessionId(req.headers.cookie);
       if(!sid)throw failure(401,'Sessão encerrada.');
       const db=openStore(env), key='session:'+digest(sid);
       if(!await db.get(key))throw failure(401,'Sessão encerrada.');

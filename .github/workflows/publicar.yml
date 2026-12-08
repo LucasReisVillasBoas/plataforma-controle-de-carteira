@@ -28,11 +28,17 @@ jobs:
       - run: npm ci
       - run: npx --no-install playwright-core install --with-deps chromium
       - run: npm run build
+      - run: npm run build:edge
       - run: npm test
       - name: Empacotar a Central
-        run: git archive --format=zip --output=central-faturamento.zip HEAD README.md VERCEL.md package.json package-lock.json vercel.json api cloud scripts execucao/prototipo-faturamento supabase/migrations/20261208140000_pr03_central.sql
+        run: git archive --format=zip --output=central-faturamento.zip HEAD README.md VERCEL.md package.json package-lock.json vercel.json api cloud scripts execucao/prototipo-faturamento supabase/config.toml supabase/functions 'supabase/migrations/*_pr03_*.sql'
       - uses: actions/upload-artifact@v4
         with:
           name: central-faturamento
           path: central-faturamento.zip
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pr03-central-edge
+          path: dist/supabase/supabase
           if-no-files-found: error
