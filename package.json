@@ -3,13 +3,17 @@
   "version": "0.1.0",
   "private": true,
   "engines": {
-    "node": ">=22.13.0"
+    "node": "24.x"
   },
   "scripts": {
     "start": "node execucao/prototipo-faturamento/servidor.cjs",
-    "test": "node --test execucao/prototipo-faturamento/galt.test.cjs"
+    "test": "node --test execucao/prototipo-faturamento/galt.test.cjs cloud/cloud.test.cjs",
+    "build": "node scripts/build.cjs"
   },
   "dependencies": {
     "playwright-core": "1.62.1"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "0.6.1"
   }
 }
