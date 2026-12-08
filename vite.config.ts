@@ -12,6 +12,7 @@ export default defineConfig(({ mode }) => {
     throw new Error('A integração Supabase aceita somente uma chave publicável.');
   }
   return {
+  define: { 'import.meta.env.VITE_TUA_DEMO_ONLY': JSON.stringify(process.env.VERCEL_ENV === 'preview' ? '1' : '') },
   server: {
     host: "::",
     port: 8080,

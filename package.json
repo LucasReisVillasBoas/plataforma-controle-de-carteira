@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "test:faturamento": "node --test specs/faturamento/fluxo.test.cjs specs/faturamento/calculo.test.mjs specs/faturamento/galt.test.mjs",
     "test:carteiras": "node --test \"specs/carteiras/*.cjs\"",
     "test:access": "node --test src/lib/access-policy.test.ts specs/controle-de-acesso/admin.edge.test.cjs specs/controle-de-acesso/entry.local.cjs specs/controle-de-acesso/admin.local.cjs specs/controle-de-acesso/invitations.local.cjs",
     "test:access:browser": "node specs/controle-de-acesso/admin.browser.cjs",

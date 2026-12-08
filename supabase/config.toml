@@ -12,3 +12,6 @@ verify_jwt = false
 [functions.tua-admin]
 # Auth verifies the Bearer user before dispatch. PostgREST rechecks access for each operation.
 verify_jwt = false
+
+[functions.tua-faturamento]
+verify_jwt = false

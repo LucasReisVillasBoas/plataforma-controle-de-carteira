@@ -6,7 +6,7 @@
 - `src/lib/api.ts` e `docs/TUA-ACESSOS.md` registram o fluxo G4 OS anterior; não são a entrada ativa.
 - Modelo de política: `src/lib/access-policy.ts`. Teste puro: `node --test src/lib/access-policy.test.ts`. Checagem: `pnpm exec tsc -p tsconfig.app.json --noEmit`. Validar a interface no servidor local.
 - Confirmar a identidade com `supabase.auth.getUser()`; aplicar autorização de dados no backend e RLS, não na sessão do navegador. Não tocar em `data/`, migrações aplicadas ou plugins da plataforma.
-- Não criar contas, conceder acessos, alterar banco ou publicar sem instrução específica. O catálogo Moltrio e a Agenda D‑10 não estão nas rotas ativas.
+- Não criar contas, conceder acessos, alterar banco ou publicar sem instrução específica. A Central de Faturamento é a entrada operacional em `/plataforma`. A validação demonstrativa e as dependências de ativação estão em `docs/VALIDAR-FATURAMENTO.md`.
 
 ## Contrato de trabalho do AI Project Kit
 Leia o brief do projeto e somente a skill necessária e os arquivos citados no pacote atual. Para começar sem brief, use project-kickoff. Para escolher uma skill, consulte o nome e a descrição do catálogo local em .agents/skills/.

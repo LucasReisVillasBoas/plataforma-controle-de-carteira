@@ -1,0 +1,29 @@
+name: Atualizar vencimentos Moltrio
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 10 * * *'
+permissions:
+  contents: read
+concurrency:
+  group: tua-carga-moltrio
+  cancel-in-progress: false
+jobs:
+  sincronizar:
+    if: github.repository == 'Tua-Seguros-Org/plataforma-controle-de-carteira' && vars.TUA_SYNC_ATIVA == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    environment: faturamento
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: '24'
+      - run: node tools/faturamento/sincronizar.mjs
+        env:
+          MOLTRIO_API_BASE: ${{ vars.MOLTRIO_API_BASE }}
+          MOLTRIO_API_TOKEN: ${{ secrets.MOLTRIO_API_TOKEN }}
+          TUA_SUPABASE_URL: ${{ vars.TUA_SUPABASE_URL }}
+          TUA_SUPABASE_KEY: ${{ secrets.TUA_SUPABASE_KEY }}
