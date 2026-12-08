@@ -41,3 +41,6 @@ supabase/.branches/
 __pycache__/
 .vercel/
 .netlify/
+
+# Armazenamento local da Central
+/secrets/
