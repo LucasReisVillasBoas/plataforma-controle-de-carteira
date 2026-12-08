@@ -1,8 +1,4 @@
-# Plataforma de Controle de Carteira · Tua Seguros
-
-A Central de Faturamento reúne a fila de vencimentos D+0 a D+10, as consultas de cadastro com os Galts e a conferência dos demonstrativos. A aplicação preserva a administração de equipes, o acesso Supabase e a gestão de carteiras.
-
-Na prévia, acesse `/demonstracao` para testar com dados fictícios. A [validação da Central](docs/VALIDAR-FATURAMENTO.md) descreve a configuração privada, os testes dos dois Galts e a reversão.
+# Welcome to your App Builder app
 
 ## AI Project Kit
 
