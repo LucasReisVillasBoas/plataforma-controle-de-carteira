@@ -30,7 +30,7 @@ jobs:
       - run: npm run build
       - run: npm test
       - name: Empacotar a Central
-        run: git archive --format=zip --output=central-faturamento.zip HEAD README.md VERCEL.md package.json package-lock.json vercel.json api cloud scripts execucao/prototipo-faturamento supabase/migrations/20261208140000_pr03_central.sql
+        run: git archive --format=zip --output=central-faturamento.zip HEAD README.md VERCEL.md package.json package-lock.json vercel.json api cloud scripts execucao/prototipo-faturamento 'supabase/migrations/*_pr03_*.sql'
       - uses: actions/upload-artifact@v4
         with:
           name: central-faturamento

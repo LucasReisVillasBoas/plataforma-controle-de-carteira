@@ -5,21 +5,24 @@ const fs=require('node:fs');
 const path=require('node:path');
 const {randomUUID}=require('node:crypto');
 const {PGlite}=require('@electric-sql/pglite');
+const {pgcrypto}=require('@electric-sql/pglite/contrib/pgcrypto');
 const {createHandler}=require('./central.cjs');
 const {moltrio}=require('./moltrio.cjs');
 const {store}=require('./store.cjs');
 
 test('Supabase sela as sessões, limita tentativas e publica somente cargas completas',async t=>{
-  const sql=new PGlite();
+  const sql=new PGlite({extensions:{pgcrypto}});
   t.after(()=>sql.close());
   await sql.exec('create role anon; create role authenticated; create role service_role;');
   await sql.exec(fs.readFileSync(path.join(__dirname,'../supabase/migrations/20261208140000_pr03_central.sql'),'utf8'));
+  await sql.exec(fs.readFileSync(path.join(__dirname,'../supabase/migrations/20261208144500_pr03_codigo_acesso.sql'),'utf8'));
   // Este transporte só simula as operações do PostgREST usadas pela Central. O estado e as RPCs executam no Postgres.
   async function rest(url,options){
     const params=url.searchParams, payload=options.body?JSON.parse(options.body):null;
     assert.equal(options.headers.apikey,'test-key');
     let rows;
     if(url.pathname.endsWith('/rpc/tua_pr03_login_slot'))rows=(await sql.query('select public.tua_pr03_login_slot($1) as result',[payload.bucket])).rows[0].result;
+    else if(url.pathname.endsWith('/rpc/tua_pr03_validar_codigo'))rows=(await sql.query('select public.tua_pr03_validar_codigo($1) as result',[payload.candidato])).rows[0].result;
     else if(url.pathname.endsWith('/rpc/tua_pr03_sync_start'))rows=(await sql.query('select public.tua_pr03_sync_start($1) as result',[payload.ticket])).rows[0].result;
     else if(url.pathname.endsWith('/rpc/tua_pr03_sync_finish'))rows=(await sql.query('select public.tua_pr03_sync_finish($1,$2::jsonb) as result',[payload.ticket,payload.snapshot===null?null:JSON.stringify(payload.snapshot)])).rows[0].result;
     else if(options.method==='POST'){
@@ -30,7 +33,7 @@ test('Supabase sela as sessões, limita tentativas e publica somente cargas comp
     else rows=(await sql.query('select * from public.tua_pr03_state where id=$1',[params.get('id').slice(3)])).rows;
     return new Response(JSON.stringify(rows));
   }
-  const env={TUA_ACCESS_CODE:'325987',CRON_SECRET:randomUUID(),TUA_SUPABASE_KEY:'test-key',TUA_SUPABASE_URL:'https://example.invalid'};
+  const env={CRON_SECRET:randomUUID(),TUA_SUPABASE_KEY:'test-key',TUA_SUPABASE_URL:'https://example.invalid'};
   const db=store(env,rest);
   let fail=false;
   const source={async snapshot(){if(fail)throw Error();return {at:new Date().toISOString(),rows:[{id:'M77',company:'Empresa de ensaio',contract:'E77',policy:7,source:'real'}]};}};
@@ -42,11 +45,22 @@ test('Supabase sela as sessões, limita tentativas e publica somente cargas comp
     return res;
   }
   assert.equal((await run('queue')).statusCode,401);
-  assert.equal((await run('login','POST',{code:env.TUA_ACCESS_CODE},{origin:'https://outro.example'})).statusCode,403);
-  const login=await run('login','POST',{code:env.TUA_ACCESS_CODE});
+  const initialCode='015743', rotatedCode='024631';
+  const loginWith=code=>run('login','POST',{code});
+  const setCode=code=>sql.query('update public.tua_pr03_acesso set codigo=$1 where id=1',[code]);
+  assert.equal((await run('login','POST',{code:initialCode},{origin:'https://outro.example'})).statusCode,403);
+  assert.equal((await loginWith(initialCode)).statusCode,503);
+  await setCode(initialCode);
+  await assert.rejects(()=>setCode('1234'),/seis dígitos/);
+  assert.equal((await sql.query('select codigo is null and length(codigo_hash)=60 as hashed from public.tua_pr03_acesso')).rows[0].hashed,true);
+  assert.equal((await loginWith(rotatedCode)).statusCode,401);
+  const login=await loginWith(initialCode);
   assert.equal(login.statusCode,200);
   cookie=login.headers['Set-Cookie'].split(';')[0];
   assert.match(login.headers['Set-Cookie'],/Secure; HttpOnly/);
+  await setCode(rotatedCode);
+  assert.equal((await loginWith(initialCode)).statusCode,401);
+  assert.equal((await loginWith(rotatedCode)).statusCode,200);
   assert.equal((await run('cron')).statusCode,401);
   assert.equal((await run('cron','GET',null,{authorization:'Bearer '+env.CRON_SECRET})).statusCode,200);
   fail=true;
@@ -66,8 +80,17 @@ test('Supabase sela as sessões, limita tentativas e publica somente cargas comp
   assert.equal(await db.rpc('sync_finish',{ticket:randomUUID(),snapshot:null}),false);
   for(let i=0;i<12;i++)assert.equal(await db.rpc('login_slot',{bucket:'teste'}),true);
   assert.equal(await db.rpc('login_slot',{bucket:'teste'}),false);
-  await sql.exec('set role anon');
-  await assert.rejects(()=>sql.query('select * from public.tua_pr03_state'),/permission denied/);
+  for(const role of ['anon','authenticated','service_role']){
+    await sql.exec('set role '+role);
+    await assert.rejects(()=>sql.query('select codigo_hash from public.tua_pr03_acesso'),/permission denied/);
+    if(role==='service_role'){
+      assert.equal((await sql.query('select public.tua_pr03_validar_codigo($1) as ok',[rotatedCode])).rows[0].ok,true);
+    }else{
+      await assert.rejects(()=>sql.query('select public.tua_pr03_validar_codigo($1)',[rotatedCode]),/permission denied/);
+      await assert.rejects(()=>sql.query('select * from public.tua_pr03_state'),/permission denied/);
+    }
+    await sql.exec('reset role');
+  }
 });
 
 test('Moltrio percorre todas as páginas e rejeita duplicatas',async()=>{

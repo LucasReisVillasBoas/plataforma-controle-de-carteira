@@ -84,11 +84,14 @@ function createHandler({env=process.env,openStore=store,openMoltrio=moltrio}={})
       if(!['GET','POST'].includes(method))throw failure(405,'Método indisponível.');
       if(method==='POST'&&req.headers.origin!=='https://'+req.headers.host)throw failure(403,'Origem inválida.');
       if(route==='login'&&method==='POST'){
-        if(!/^\d{6}$/.test(env.TUA_ACCESS_CODE||''))throw failure(503,'Configure o código de acesso da Central no servidor.');
         const db=openStore(env);
         const ip=String(req.headers['x-vercel-forwarded-for']||req.socket?.remoteAddress||'unknown').split(',')[0].trim();
         if(!await db.rpc('login_slot',{bucket:digest(ip)}))throw failure(429,'Aguarde um minuto e tente novamente.');
-        if(!same((await body(req)).code,env.TUA_ACCESS_CODE))throw failure(401,'Código incorreto.');
+        const {code}=await body(req);
+        if(typeof code!=='string'||!/^\d{6}$/.test(code))throw failure(401,'Código incorreto.');
+        const accepted=await db.rpc('validar_codigo',{candidato:code});
+        if(accepted===null)throw failure(503,'O código da Central aguarda configuração no Supabase.');
+        if(accepted!==true)throw failure(401,'Código incorreto.');
         const sid=randomBytes(32).toString('hex');
         await db.set('session:'+digest(sid),true,new Date(Date.now()+sessionAge*1000).toISOString());
         res.setHeader('Set-Cookie',cookie(sid));
