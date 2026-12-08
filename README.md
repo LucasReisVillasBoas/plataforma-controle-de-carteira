@@ -4,7 +4,7 @@ A aplicação principal é o protótipo da fila de faturamento até dez dias ant
 
 ## Abrir a Central
 
-Na raiz do repositório, com Node.js 22.13 ou superior:
+Na raiz do repositório, com Node.js 24.x:
 
 ```sh
 npm ci
@@ -21,4 +21,4 @@ O [código da aplicação](execucao/prototipo-faturamento/) mantém a estrutura 
 
 `python tools/check.py` verifica as oito skills e os adaptadores. Consulte o [contrato dos agentes](AGENTS.md) e o [guia do kit](docs/operacao.md).
 
-O workflow da Central testa e empacota o servidor e a interface em um artefato do GitHub Actions. A implantação do servidor com armazenamento persistente fica para a etapa de produção.
+O workflow da Central testa e empacota o servidor e a interface em um artefato do GitHub Actions. Na Vercel, o backend usa Functions e Supabase. Consulte o [guia de configuração e validação](VERCEL.md).
