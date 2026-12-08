@@ -6,7 +6,8 @@ const path=require('node:path');
 const {randomUUID}=require('node:crypto');
 const {PGlite}=require('@electric-sql/pglite');
 const {pgcrypto}=require('@electric-sql/pglite/contrib/pgcrypto');
-const {createHandler}=require('./central.cjs');
+const {createEdge}=require('./edge.cjs');
+const {createProxy}=require('./vercel-proxy.cjs');
 const {moltrio}=require('./moltrio.cjs');
 const {store}=require('./store.cjs');
 
@@ -33,18 +34,35 @@ test('Supabase sela as sessões, limita tentativas e publica somente cargas comp
     else rows=(await sql.query('select * from public.tua_pr03_state where id=$1',[params.get('id').slice(3)])).rows;
     return new Response(JSON.stringify(rows));
   }
-  const env={CRON_SECRET:randomUUID(),TUA_SUPABASE_KEY:'test-key',TUA_SUPABASE_URL:'https://example.invalid'};
-  const db=store(env,rest);
+  const env={CRON_SECRET:randomUUID(),SUPABASE_SERVICE_ROLE_KEY:'test-key',SUPABASE_URL:'https://example.invalid',TUA_GALT_TOKEN:randomUUID(),TUA_CENTRAL_TOKEN:randomUUID()};
+  const db=store({TUA_SUPABASE_KEY:env.SUPABASE_SERVICE_ROLE_KEY,TUA_SUPABASE_URL:env.SUPABASE_URL},rest);
   let fail=false;
   const source={async snapshot(){if(fail)throw Error();return {at:new Date().toISOString(),rows:[{id:'M77',company:'Empresa de ensaio',contract:'E77',policy:7,source:'real'}]};}};
   let cookie='';
+  const edge=createEdge({getEnv:name=>env[name],openStore:settings=>{
+    assert.equal(settings.TUA_SUPABASE_KEY,'test-key');
+    return db;
+  },openMoltrio:()=>source});
+  const proxy=createProxy({env:{TUA_SUPABASE_URL:env.SUPABASE_URL},fetchEdge:(url,init)=>{
+    assert.equal(url.pathname,'/functions/v1/pr03-central');
+    assert.equal(init.headers.has('apikey'),false);
+    assert.doesNotMatch(init.headers.get('cookie')||'',/other=/);
+    return edge(new Request(url,init));
+  }});
   async function run(route,method='GET',body,headers={}){
-    const req={url:'/api/central?route='+route,method,body,headers:{host:'central.example',origin:'https://central.example',cookie,...headers}};
-    const res={statusCode:200,headers:{},setHeader(k,v){this.headers[k]=v;},end(data){this.data=data;}};
-    await createHandler({env,openStore:()=>db,openMoltrio:()=>source})(req,res);
+    const req={url:'/api/central?route='+route,method,body:body??'',headers:{host:'central.example',origin:'https://central.example',cookie,...headers}};
+    const res={statusCode:200,headers:{},setHeader(k,v){this.headers[k.toLowerCase()]=v;},end(data){this.data=data;}};
+    await proxy(req,res);
     return res;
   }
   assert.equal((await run('queue')).statusCode,401);
+  assert.equal((await edge(new Request('https://example.invalid/functions/v1/pr03-central?route=login',{
+    method:'POST',headers:{origin:'https://outro.example'},body:'{}'
+  }))).status,403);
+  for(const route of ['galt','pedidos']){
+    const denied=await run(route,'POST',{}, {origin:undefined,authorization:'Bearer invalid'});
+    assert.equal(denied.statusCode,401);
+  }
   const initialCode='015743', rotatedCode='024631';
   const loginWith=code=>run('login','POST',{code});
   const setCode=code=>sql.query('update public.tua_pr03_acesso set codigo=$1 where id=1',[code]);
@@ -56,15 +74,17 @@ test('Supabase sela as sessões, limita tentativas e publica somente cargas comp
   assert.equal((await loginWith(rotatedCode)).statusCode,401);
   const login=await loginWith(initialCode);
   assert.equal(login.statusCode,200);
-  cookie=login.headers['Set-Cookie'].split(';')[0];
-  assert.match(login.headers['Set-Cookie'],/Secure; HttpOnly/);
+  cookie='other=irrelevant; '+login.headers['set-cookie'].split(';')[0];
+  assert.match(login.headers['set-cookie'],/Secure; HttpOnly/);
   await setCode(rotatedCode);
   assert.equal((await loginWith(initialCode)).statusCode,401);
   assert.equal((await loginWith(rotatedCode)).statusCode,200);
   assert.equal((await run('cron')).statusCode,401);
   assert.equal((await run('cron','GET',null,{authorization:'Bearer '+env.CRON_SECRET})).statusCode,200);
   fail=true;
-  assert.equal((await run('sync','POST')).statusCode,503);
+  const unavailable=await run('sync','POST');
+  assert.equal(unavailable.statusCode,503);
+  assert.match(unavailable.data.toString(),/Falha na consulta do Moltrio/);
   const real=JSON.parse((await run('queue&source=real')).data);
   assert.equal(real.attempt.status,'error');assert.equal(real.rows[0].id,'M77');
   const docs=JSON.parse((await run('contract/D101/collect','POST')).data);
@@ -80,6 +100,11 @@ test('Supabase sela as sessões, limita tentativas e publica somente cargas comp
   assert.equal(await db.rpc('sync_finish',{ticket:randomUUID(),snapshot:null}),false);
   for(let i=0;i<12;i++)assert.equal(await db.rpc('login_slot',{bucket:'teste'}),true);
   assert.equal(await db.rpc('login_slot',{bucket:'teste'}),false);
+  for(let i=0;i<12;i++)await db.rpc('login_slot',{bucket:'central-edge'});
+  const blocked=await edge(new Request('https://example.invalid/functions/v1/pr03-central?route=login',{
+    method:'POST',headers:{'x-vercel-forwarded-for':'spoofed'},body:JSON.stringify({code:rotatedCode})
+  }));
+  assert.equal(blocked.status,429);
   for(const role of ['anon','authenticated','service_role']){
     await sql.exec('set role '+role);
     await assert.rejects(()=>sql.query('select codigo_hash from public.tua_pr03_acesso'),/permission denied/);
