@@ -43,11 +43,14 @@ test('Supabase sela as sessões, limita tentativas e publica somente cargas comp
     assert.equal(settings.TUA_SUPABASE_KEY,'test-key');
     return db;
   },openMoltrio:()=>source});
-  const proxy=createProxy({env:{TUA_SUPABASE_URL:env.SUPABASE_URL},fetchEdge:(url,init)=>{
+  const proxy=createProxy({env:{TUA_SUPABASE_URL:env.SUPABASE_URL},fetchEdge:async(url,init)=>{
     assert.equal(url.pathname,'/functions/v1/pr03-central');
     assert.equal(init.headers.has('apikey'),false);
     assert.doesNotMatch(init.headers.get('cookie')||'',/other=/);
-    return edge(new Request(url,init));
+    const response=await edge(new Request(url,init));
+    const setCookie=response.headers.get('set-cookie');
+    if(setCookie)response.headers.set('set-cookie',setCookie+'; Domain=example.invalid');
+    return response;
   }});
   async function run(route,method='GET',body,headers={}){
     const req={url:'/api/central?route='+route,method,body:body??'',headers:{host:'central.example',origin:'https://central.example',cookie,...headers}};
@@ -74,8 +77,12 @@ test('Supabase sela as sessões, limita tentativas e publica somente cargas comp
   assert.equal((await loginWith(rotatedCode)).statusCode,401);
   const login=await loginWith(initialCode);
   assert.equal(login.statusCode,200);
-  cookie='other=irrelevant; '+login.headers['set-cookie'].split(';')[0];
-  assert.match(login.headers['set-cookie'],/Secure; HttpOnly/);
+  assert.doesNotMatch(String(login.headers['set-cookie']),/\bDomain=/i);
+  const [browserCookie,expiredLegacy]=login.headers['set-cookie'];
+  assert.match(browserCookie,/^__Host-tua-pr03=[a-f0-9]{64}; Path=\/; Secure; HttpOnly; SameSite=Strict; Max-Age=28800$/);
+  assert.match(expiredLegacy,/^pr03=; .*Max-Age=0$/);
+  cookie='other=irrelevant; pr03='+'a'.repeat(64)+'; '+browserCookie.split(';')[0];
+  assert.equal((await run('queue')).statusCode,200);
   await setCode(rotatedCode);
   assert.equal((await loginWith(initialCode)).statusCode,401);
   assert.equal((await loginWith(rotatedCode)).statusCode,200);
@@ -92,7 +99,9 @@ test('Supabase sela as sessões, limita tentativas e publica somente cargas comp
   assert.deepEqual(JSON.parse((await run('contract/D101/collect','POST')).data).files,docs.files);
   assert.equal((await run('contract/D101/file/boleto')).statusCode,200);
   assert.equal(JSON.parse((await run('contract/D101/review','POST',{note:'Conferido'})).data).review.note,'Conferido');
-  assert.equal((await run('logout','POST')).statusCode,200);
+  const logout=await run('logout','POST');
+  assert.equal(logout.statusCode,200);
+  assert.match(logout.headers['set-cookie'][0],/^__Host-tua-pr03=; .*Max-Age=0$/);
   assert.equal((await run('queue')).statusCode,401);
   const ticket=randomUUID();
   assert.equal(await db.rpc('sync_start',{ticket}),true);
