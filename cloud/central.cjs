@@ -3,6 +3,7 @@ const {createHash,timingSafeEqual,randomBytes,randomUUID}=require('node:crypto')
 const {store}=require('./store.cjs');
 const {sessionId}=require('./request.cjs');
 const {moltrio}=require('./moltrio.cjs');
+const {requestHeader,errorHeader,requestId,operation,traceFor}=require('./observability.cjs');
 const {buildQueue}=require('../execucao/prototipo-faturamento/carteira.cjs');
 const {demoRows,allowedDocs,sample,compare}=require('../execucao/prototipo-faturamento/demonstracao.cjs');
 const {remoteQueue}=require('../execucao/prototipo-faturamento/central-galt.cjs');
@@ -38,13 +39,46 @@ function galt(env){
     return {pedido:method==='POST'?await repo.submit(row.id,context):await repo.latest(row.id)};
   }};
 }
-async function sync(db,client){
+const moltrioMessages={
+  moltrio_secret_missing:'A credencial do Moltrio precisa ser configurada no Supabase.',
+  moltrio_auth_rejected:'O Moltrio recusou a credencial da integração.',
+  moltrio_rate_limited:'O Moltrio limitou temporariamente as consultas.',
+  moltrio_http_error:'O Moltrio respondeu com erro.',
+  moltrio_network:'Não foi possível conectar ao Moltrio.',
+  moltrio_timeout:'A consulta ao Moltrio excedeu o tempo limite.',
+  moltrio_invalid_response:'O Moltrio devolveu uma resposta fora do formato esperado.',
+  moltrio_incomplete_pagination:'A consulta ao Moltrio veio incompleta ou contém duplicatas.'
+};
+
+function moltrioFailure(err,trace,message){
+  const code=Object.hasOwn(moltrioMessages,err?.code)?err.code:'moltrio_unexpected';
+  trace('moltrio_failed',{code,upstream_status:Number.isInteger(err?.upstreamStatus)?err.upstreamStatus:undefined});
+  return Object.assign(failure(503,[moltrioMessages[code],message].filter(Boolean).join(' ')),{diagnosticCode:code});
+}
+
+async function sync(db,client,trace){
   const ticket=randomUUID();
-  if(!await db.rpc('sync_start',{ticket}))return {ok:true,running:true};
+  trace('sync_lock_requested');
+  if(!await db.rpc('sync_start',{ticket})){
+    trace('sync_already_running');
+    return {ok:true,running:true};
+  }
+  trace('sync_started');
   let snapshot;
-  try{snapshot=await client.snapshot();}
-  catch{await db.rpc('sync_finish',{ticket,snapshot:null});throw failure(503,'Falha na consulta do Moltrio. A última leitura foi preservada.');}
+  try{snapshot=await client.snapshot(trace);}
+  catch(err){
+    const diagnostic=moltrioFailure(err,trace,'Falha na consulta do Moltrio. Nenhuma leitura foi substituída.');
+    try{
+      const completed=await db.rpc('sync_finish',{ticket,snapshot:null});
+      trace('sync_failure_recorded',{completed});
+    }catch{
+      trace('sync_failure_record_failed');
+    }
+    throw diagnostic;
+  }
+  trace('sync_save_started');
   if(!await db.rpc('sync_finish',{ticket,snapshot}))throw failure(409,'Uma nova sincronização assumiu a fila.');
+  trace('sync_saved',{contracts:snapshot.rows.length});
   return {ok:true};
 }
 async function queue(db,scope){
@@ -69,18 +103,25 @@ async function detail(db,row,galtConfigurada){
   const comparison=bytes('anterior')&&bytes('atual')?compare(Buffer.from(bytes('anterior'),'base64'),Buffer.from(bytes('atual'),'base64'),row.contract):null;
   return {row,files,review,policyCheck,comparison,galtConfigurada,collectionMode:'fixture'};
 }
-function createHandler({env=process.env,openStore=store,openMoltrio=moltrio}={}){
+function createHandler({env=process.env,openStore=store,openMoltrio=moltrio,emitLog}={}){
   return async(req,res)=>{
     res.setHeader('Cache-Control','private, no-store');
+    const url=new URL(req.url,'https://central.invalid');
+    const route=url.searchParams.get('route')??url.pathname.replace(/^\/api\//,'');
+    const op=operation(route);
+    const id=op?requestId(req.headers[requestHeader.toLowerCase()]):null;
+    const trace=op?traceFor('edge',id,op,emitLog):null;
+    if(trace){
+      res.setHeader(requestHeader,id);
+      trace('request_started');
+    }
     try {
-      const url=new URL(req.url,'https://central.invalid');
-      const route=url.searchParams.get('route')??url.pathname.replace(/^\/api\//,'');
       const method=req.method;
       if(route==='galt'||route==='pedidos')return await galtApi(route==='galt',repository,env)(req,res);
       if(route==='cron'){
         if(method!=='GET')throw failure(405,'Método indisponível.');
         if((env.CRON_SECRET||'').length<32||!same(req.headers.authorization,'Bearer '+env.CRON_SECRET))throw failure(401,'Credencial inválida.');
-        return json(res,200,await sync(openStore(env),openMoltrio(env)));
+        return json(res,200,await sync(openStore(env),openMoltrio(env),trace));
       }
       if(!['GET','POST'].includes(method))throw failure(405,'Método indisponível.');
       if(method==='POST'&&req.headers.origin!=='https://'+req.headers.host)throw failure(403,'Origem inválida.');
@@ -104,7 +145,7 @@ function createHandler({env=process.env,openStore=store,openMoltrio=moltrio}={})
       if(!await db.get(key))throw failure(401,'Sessão encerrada.');
       if(route==='logout'&&method==='POST'){await db.remove(key);res.setHeader('Set-Cookie',cookie(''));return json(res,200,{ok:true});}
       if(route==='queue'&&method==='GET')return json(res,200,await queue(db,url.searchParams.get('source')==='real'?'real':'demo'));
-      if(route==='sync'&&method==='POST')return json(res,200,await sync(db,openMoltrio(env)));
+      if(route==='sync'&&method==='POST')return json(res,200,await sync(db,openMoltrio(env),trace));
       const service=galt(env);
       if(route==='galts/config'&&method==='GET')return json(res,200,service.config);
       const match=/^contract\/([DM]\d+)(?:\/(collect|review|verify|file|galt)(?:\/(anterior|atual|boleto))?)?$/.exec(route);
@@ -132,11 +173,24 @@ function createHandler({env=process.env,openStore=store,openMoltrio=moltrio}={})
         const note=String((await body(req)).note||'').trim();
         if(!note||note.length>600||!(await detail(db,row,false)).comparison)throw failure(400,'Confira os documentos e informe a conclusão.');
         await db.set('review:'+id,{note,at:new Date().toISOString()});
-      }else if(action==='verify'&&method==='POST'&&row.policy){
-        await db.set('policy:'+row.policy,await openMoltrio(env).policy(row.policy));
+      }else if(action==='verify'&&method==='POST'&&!kind&&row.policy){
+        let policy;
+        try{policy=await openMoltrio(env).policy(row.policy,trace);}
+        catch(err){throw moltrioFailure(err,trace,'A apólice não foi atualizada.');}
+        trace('policy_save_started');
+        await db.set('policy:'+row.policy,policy);
+        trace('policy_saved');
       }else if(action||method!=='GET')throw failure(405,'Operação indisponível.');
       return json(res,200,await detail(db,row,service.config.configurada));
-    }catch(err){return json(res,err.status||503,{error:err.status?err.message:'Serviço indisponível. Confira a configuração do backend.'});}
+    }catch(err){
+      const status=err.status||503;
+      if(trace){
+        const code=err.diagnosticCode||(status>=500?'central_backend_error':'central_request_rejected');
+        trace('request_failed',{http_status:status,code});
+        res.setHeader(errorHeader,code);
+      }
+      return json(res,status,{error:err.status?err.message:'Serviço indisponível. Confira a configuração do backend.'});
+    }
   };
 }
 module.exports={createHandler};

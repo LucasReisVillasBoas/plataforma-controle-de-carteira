@@ -39,11 +39,13 @@ test('Supabase sela as sessões, limita tentativas e publica somente cargas comp
   let fail=false;
   const source={async snapshot(){if(fail)throw Error();return {at:new Date().toISOString(),rows:[{id:'M77',company:'Empresa de ensaio',contract:'E77',policy:7,source:'real'}]};}};
   let cookie='';
-  const edge=createEdge({getEnv:name=>env[name],openStore:settings=>{
+  const logs=[];
+  const emitLog=line=>logs.push(JSON.parse(line));
+  const edge=createEdge({getEnv:name=>env[name],emitLog,openStore:settings=>{
     assert.equal(settings.TUA_SUPABASE_KEY,'test-key');
     return db;
   },openMoltrio:()=>source});
-  const proxy=createProxy({env:{TUA_SUPABASE_URL:env.SUPABASE_URL},fetchEdge:async(url,init)=>{
+  const proxy=createProxy({env:{TUA_SUPABASE_URL:env.SUPABASE_URL},emitLog,fetchEdge:async(url,init)=>{
     assert.equal(url.pathname,'/functions/v1/pr03-central');
     assert.equal(init.headers.has('apikey'),false);
     assert.doesNotMatch(init.headers.get('cookie')||'',/other=/);
@@ -92,6 +94,10 @@ test('Supabase sela as sessões, limita tentativas e publica somente cargas comp
   const unavailable=await run('sync','POST');
   assert.equal(unavailable.statusCode,503);
   assert.match(unavailable.data.toString(),/Falha na consulta do Moltrio/);
+  const failed=logs.filter(l=>l.request_id===unavailable.headers['x-tua-request-id']);
+  assert.equal(unavailable.headers['x-tua-error-code'],'moltrio_unexpected');
+  assert.deepEqual(failed.map(l=>l.event),['edge_request','request_started','sync_lock_requested','sync_started','moltrio_failed','sync_failure_recorded','request_failed','edge_response']);
+  assert.equal(failed.at(-1).edge_traced,true);
   const real=JSON.parse((await run('queue&source=real')).data);
   assert.equal(real.attempt.status,'error');assert.equal(real.rows[0].id,'M77');
   const docs=JSON.parse((await run('contract/D101/collect','POST')).data);
@@ -137,5 +143,22 @@ test('Moltrio percorre todas as páginas e rejeita duplicatas',async()=>{
   });
   assert.deepEqual((await client.snapshot()).rows.map(r=>r.id),['M1','M2']);
   duplicate=true;
-  await assert.rejects(()=>client.snapshot());
+  await assert.rejects(()=>client.snapshot(),{code:'moltrio_incomplete_pagination'});
+});
+
+test('Moltrio registra a etapa e distingue credencial ausente, rejeitada e resposta inválida',async()=>{
+  const events=[];
+  const trace=(event,fields)=>events.push({event,...fields});
+  const secret='fixture-not-for-logs';
+  const missing=moltrio({TUA_MOLTRIO_BASIC:' Basic '},()=>assert.fail('Consulta sem credencial'));
+  await assert.rejects(()=>missing.snapshot(trace),{code:'moltrio_secret_missing'});
+  for(const status of [401,403,429,503]){
+    const denied=moltrio({TUA_MOLTRIO_BASIC:secret},async()=>new Response(secret,{status}));
+    const code=status===429?'moltrio_rate_limited':status===503?'moltrio_http_error':'moltrio_auth_rejected';
+    await assert.rejects(()=>denied.snapshot(trace),{code,upstreamStatus:status});
+  }
+  const invalid=moltrio({TUA_MOLTRIO_BASIC:secret},async()=>new Response(secret));
+  await assert.rejects(()=>invalid.snapshot(trace),{code:'moltrio_invalid_response'});
+  assert.ok(events.some(e=>e.event==='moltrio_response'&&e.page===1&&e.upstream_status===401));
+  assert.doesNotMatch(JSON.stringify(events),new RegExp(secret));
 });

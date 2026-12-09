@@ -40,7 +40,13 @@ function mostrarPedido(row,pedido){
 function toast(message){const t=document.getElementById('toast');t.textContent=message;clearTimeout(msgTimer);msgTimer=setTimeout(()=>{t.textContent='';},5000);}
 async function api(path,opts={}){
  const res=await fetch(path,opts);const json=await res.json();
- if(!res.ok){if(res.status===401&&path!=='/api/login')login();throw Error(json.error||'Falha ao consultar a operação.');}return json;
+ if(!res.ok){
+  if(res.status===401&&path!=='/api/login')login();
+  const reference=res.headers.get('x-tua-request-id');
+  const message=json.error||'Falha ao consultar a operação.';
+  throw Error(reference?message+' Referência: '+reference:message);
+ }
+ return json;
 }
 function post(path,body={}){return api(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});}
 function login(){

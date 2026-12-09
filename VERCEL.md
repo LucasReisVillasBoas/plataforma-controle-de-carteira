@@ -44,6 +44,12 @@ Para trocar o código, edite a mesma célula. Após a publicação desta versão
 
 ## Validar
 
+### Rastrear uma sincronização
+
+Ao receber um erro em **Moltrio → Atualizar** ou **Consultar apólice**, use a referência exibida pela Central. Procure esse valor em `request_id` no painel de logs da Vercel e nos logs da função `pr03-central` no Supabase. O mesmo identificador liga a resposta da Vercel às etapas de consulta, paginação e gravação no banco. Os eventos contêm somente operação, etapa, status, duração e contagens.
+
+`moltrio_secret_missing` indica que `TUA_MOLTRIO_BASIC` está ausente na Edge Function. `moltrio_auth_rejected` indica HTTP 401 ou 403 do Moltrio. `moltrio_incomplete_pagination` indica que a quantidade ou a identidade dos contratos divergiu entre páginas. A última leitura só é substituída depois que a consulta completa é validada e gravada.
+
 1. Abra a URL de Preview, entre com o código daquele ambiente e recarregue a página do contrato.
 2. Em **Demonstração**, abra Aurora Design, colete os três documentos, confira o de-para e salve a revisão. Saia e entre novamente para conferir a persistência.
 3. Com a credencial Moltrio configurada no ambiente autorizado, abra **Moltrio → Atualizar**. Confira a data da última leitura e um contrato da janela. O ambiente de Preview deve usar somente dados autorizados para ensaio.
