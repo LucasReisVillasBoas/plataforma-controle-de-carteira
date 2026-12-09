@@ -1,8 +1,14 @@
 'use strict';
 const limit=6000;
 
-function sessionId(cookie=''){
-  return cookie.match(/(?:^|; *)pr03=([a-f0-9]{64})(?:;|$)/)?.[1];
+function sessionId(cookie='',name='pr03'){
+  const prefix=name+'=';
+  for(const field of cookie.split(/;\s*/)){
+    if(field.startsWith(prefix)){
+      const value=field.slice(prefix.length);
+      if(/^[a-f0-9]{64}$/.test(value))return value;
+    }
+  }
 }
 
 async function readBody(req){

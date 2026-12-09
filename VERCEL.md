@@ -2,6 +2,8 @@
 
 Use o repositório na raiz. O arquivo `vercel.json` escolhe o preset Other e o build publica os arquivos do protótipo em `dist/central`. A Function da Vercel encaminha as rotas `/api/*` para a Supabase Edge Function `pr03-central` e mantém os cookies no domínio da Central.
 
+O proxy da Vercel emite o cookie `__Host-tua-pr03` no host da Central e encaminha o identificador de sessão à Edge Function. Ao alterar esse fluxo, teste no navegador se o login abre a fila e se a sessão permanece após recarregar a página.
+
 ## Banco e credenciais
 
 No Supabase escolhido para o ambiente, aplique a migração `supabase/migrations/20261208140000_pr03_central.sql` uma vez. Ela cria a tabela privada da Central e as funções para limitar tentativas de login e sincronizar a carteira. Para usar o Galt no mesmo domínio, aplique também `execucao/prototipo-faturamento/galt-web/schema.sql`.
